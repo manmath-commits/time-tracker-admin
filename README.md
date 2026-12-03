@@ -34,7 +34,7 @@ These checks run in the browser only. The server must enforce them again.
 - Time added by HR is approved automatically.
 - Human Resources and Company Admin can delete screenshots. The tracked time stays.
 - Exports: Excel, CSV and PDF.
-- Requests go back at most 7 days (setting: 1 to 30) and cannot overlap tracked or requested time.
+- Manual time can be added for any past date. It cannot be in the future or overlap tracked or requested time.
 - Pending time never counts. Approved time counts in hours and attendance.
 - Attendance: full day from 8h, early leave from 6.5h, half day from 4h (editable).
 
