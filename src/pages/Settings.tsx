@@ -14,14 +14,15 @@ const wholeBetween = (v: string, min: number, max: number) => /^\d+$/.test(v.tri
 
 export function Settings() {
   const { rules, setRules, toast } = useStore();
-  const saved = { idle: String(rules.idleMin), interval: String(rules.intervalMin), blur: (rules.blur ? "on" : "off") as "on" | "off", start: rules.workStart, end: rules.workEnd };
+  const saved = { idle: String(rules.idleMin), interval: String(rules.intervalMin), blur: (rules.blur ? "on" : "off") as "on" | "off", start: rules.workStart, end: rules.workEnd, days: String(rules.editDays) };
   const [f, setF] = useState(saved);
   const set = (k: keyof typeof saved, v: string) => setF((p) => ({ ...p, [k]: v }));
   const dirty = (Object.keys(saved) as (keyof typeof saved)[]).some((k) => saved[k] !== f[k]);
 
   const idleError = wholeBetween(f.idle, 1, 60) ? "" : "Enter a whole number of minutes from 1 to 60.";
   const hoursError = f.start && f.end && toMin(f.end) > toMin(f.start) ? "" : "The end time must be after the start time.";
-  const error = idleError || hoursError;
+  const daysError = wholeBetween(f.days, 1, 30) ? "" : "Enter a whole number of days from 1 to 30.";
+  const error = idleError || hoursError || daysError;
 
   useEffect(() => {
     unsaved.current = dirty;
@@ -33,8 +34,8 @@ export function Settings() {
   const save = (e: React.FormEvent) => {
     e.preventDefault();
     if (error) return;
-    setRules({ idleMin: Number(f.idle), intervalMin: Number(f.interval), blur: f.blur === "on", workStart: f.start, workEnd: f.end });
-    setF((p) => ({ ...p, idle: String(Number(p.idle)) }));
+    setRules({ idleMin: Number(f.idle), intervalMin: Number(f.interval), blur: f.blur === "on", workStart: f.start, workEnd: f.end, editDays: Number(f.days) });
+    setF((p) => ({ ...p, idle: String(Number(p.idle)), days: String(Number(p.days)) }));
     toast("Settings saved");
   };
 
@@ -70,7 +71,9 @@ export function Settings() {
               <Field label="Working hours start"><input className="input" type="time" value={f.start} onChange={(e) => set("start", e.target.value)} /></Field>
               <Field label="Working hours end"><input className="input" type="time" value={f.end} onChange={(e) => set("end", e.target.value)} /></Field>
             </div>
-            {hoursError ? <p className="error" role="alert">{hoursError}</p> : <p className="small muted">Marked on timelines and used to suggest not tracked slots. Time outside them is still counted. Attendance thresholds are set on the Attendance page.</p>}
+            {hoursError ? <p className="error" role="alert">{hoursError}</p> : <p className="small muted">Marked on timelines and used to suggest not tracked slots. Time outside them is still counted.</p>}
+            <Field label="Manual time limit (days back)"><input className="input" type="number" min={1} max={30} step={1} value={f.days} onChange={(e) => set("days", e.target.value)} /></Field>
+            {daysError ? <p className="error" role="alert">{daysError}</p> : <p className="small muted">Missed time can be added for the last {Number(f.days)} days. Attendance thresholds are set on the Attendance page.</p>}
           </div>
         </section>
 

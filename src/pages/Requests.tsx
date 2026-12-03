@@ -8,7 +8,7 @@ import { DaySlots } from "../components/DaySlots";
 import { useMembers, useWorkFilters } from "../components/filters";
 
 function RequestForm({ request, onClose }: { request: TimeRequest | null; onClose: () => void }) {
-  const { me, projects, saveRequest, toast } = useStore();
+  const { me, projects, saveRequest, rules, toast } = useStore();
   const mine = projects.flatMap((p) => p.tasks.filter((t) => t.assignees.includes(me!.id)).map((t) => ({ p, t })));
   const [task, setTask] = useState(request?.taskId ?? mine[0]?.t.id ?? "");
   const [date, setDate] = useState(request?.date ?? TODAY);
@@ -46,7 +46,7 @@ function RequestForm({ request, onClose }: { request: TimeRequest | null; onClos
         <DaySlots date={date} editingId={request?.id} from={from} to={to} onPick={(a, b) => { setFrom(clock(a)); setTo(clock(b)); setError(""); }} />
         <Field label="Reason"><textarea className="input" rows={3} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Client call away from the laptop" /></Field>
         {error && <p className="error" role="alert">{error}</p>}
-        <p className="small muted">Time can be added for any past date. {autoApproved(me!) ? "As HR, your time is approved automatically and cannot be changed afterwards." : "You can change the request until HR approves or rejects it."}</p>
+        <p className="small muted">Up to {rules.editDays} days back. {autoApproved(me!) ? "As HR, your time is approved automatically and cannot be changed afterwards." : "You can change the request until HR approves or rejects it."}</p>
         <button className="btn btn--red btn--block" type="submit">{autoApproved(me!) ? "Add time" : request ? "Save changes" : "Send for approval"}</button>
       </form>
     </Modal>

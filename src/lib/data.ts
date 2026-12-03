@@ -12,11 +12,11 @@ export interface TimeRequest {
   id: string; userId: string; date: string; start: number; end: number; projectId: string; taskId: string; reason: string;
   status: ReqStatus; decidedBy?: string; comment?: string; auto?: boolean;
 }
-export interface Rules { fullH: number; earlyH: number; halfH: number; intervalMin: number; blur: boolean; idleMin: number; workStart: string; workEnd: string }
+export interface Rules { fullH: number; earlyH: number; halfH: number; intervalMin: number; blur: boolean; editDays: number; idleMin: number; workStart: string; workEnd: string }
 export interface Shot { id: string; minute: number; projectId: string; taskId: string; app: string; title: string; seed: number; blurred: boolean }
 
 export const NOW_MIN = 15 * 60 + 24; // "now" for today in the sample data
-export const DEFAULT_RULES: Rules = { fullH: 8, earlyH: 6.5, halfH: 4, intervalMin: 10, blur: false, idleMin: 5, workStart: "09:00", workEnd: "18:00" };
+export const DEFAULT_RULES: Rules = { fullH: 8, earlyH: 6.5, halfH: 4, intervalMin: 10, blur: false, editDays: 7, idleMin: 5, workStart: "09:00", workEnd: "18:00" };
 
 export const users: User[] = [
   { id: "u1", name: "Aarav Mehta", title: "Frontend Engineer", initials: "AM", role: "employee" },

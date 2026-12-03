@@ -85,6 +85,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (d.end <= d.start) return "End time must be after start time.";
       const age = daysBetween(d.date, TODAY);
       if (age < 0 || (age === 0 && d.end > NOW_MIN)) return "You cannot add time in the future.";
+      if (age > rules.editDays) return `You can only add time from the last ${rules.editDays} days.`;
       const hits = (a: number, b: number) => d.start < b && d.end > a;
       if (sessionsFor(userId, d.date).some((s) => hits(s.start, s.end))) return "This overlaps time that was already tracked.";
       if (requests.some((r) => r.id !== ignoreId && r.userId === userId && r.date === d.date && r.status !== "rejected" && hits(r.start, r.end))) return "This overlaps another request.";
