@@ -91,3 +91,9 @@ button.tlrow:hover { background: var(--wash); }
 .slot:hover { border-color: var(--ink); }
 .slot.on { border: 1px solid var(--ink); background: var(--ink); color: #fff; }
 .slots__manual { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; font-size: 13px; margin-top: 8px; }
+
+.lane__work { position: absolute; top: 0; bottom: 0; background: var(--wash); }
+.settings { display: grid; gap: 18px; max-width: 620px; }
+.settings .panel__body { display: grid; gap: 12px; }
+.settings__pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+a.btn { text-decoration: none; color: inherit; }

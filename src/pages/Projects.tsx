@@ -1,43 +1,47 @@
 import { useState } from "react";
-import { Plus } from "lucide-react";
-import { userOf, users, type Project } from "../lib/data";
+import { Pencil, Plus } from "lucide-react";
+import { userOf, users, type Project, type Task } from "../lib/data";
 import { useStore } from "../lib/store";
 import { Chip, Field, Modal, PageHead } from "../components/ui";
 
-function TaskModal({ project, onClose }: { project: Project; onClose: () => void }) {
-  const { addTask, toast } = useStore();
-  const [name, setName] = useState("");
-  const [who, setWho] = useState<string[]>([]);
+function TaskModal({ project, task, onClose }: { project: Project; task?: Task; onClose: () => void }) {
+  const { addTask, editTask, toast } = useStore();
+  const [name, setName] = useState(task?.name ?? "");
+  const [who, setWho] = useState<string[]>(task?.assignees ?? []);
+  // the platform project's team members are suggested first; anyone active can still be assigned
+  const team = project.team ?? [];
+  const people = [...users].sort((a, b) => Number(team.includes(b.id)) - Number(team.includes(a.id)));
   return (
-    <Modal title={`Assign a task · ${project.name}`} onClose={onClose}>
+    <Modal title={`${task ? "Edit task" : "Assign a task"} · ${project.name}`} onClose={onClose}>
       <Field label="Task name"><input className="input" autoFocus maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Help with client demo" /></Field>
       <div>
         <span className="eyebrow">Assign to</span>
         <div className="checks" style={{ marginTop: 8 }}>
-          {users.map((u) => (
+          {people.map((u) => (
             <label key={u.id} className={`check${who.includes(u.id) ? " on" : ""}`}>
-              <input type="checkbox" checked={who.includes(u.id)} onChange={(e) => setWho((w) => (e.target.checked ? [...w, u.id] : w.filter((x) => x !== u.id)))} />{u.name}
+              <input type="checkbox" checked={who.includes(u.id)} onChange={(e) => setWho((w) => (e.target.checked ? [...w, u.id] : w.filter((x) => x !== u.id)))} />{u.name}{team.includes(u.id) && <span className="small muted"> · team</span>}
             </label>
           ))}
         </div>
       </div>
-      <button className="btn btn--red btn--block" disabled={!name.trim() || !who.length} onClick={() => { addTask(project.id, name.trim(), who); toast("Task assigned"); onClose(); }}>Assign task</button>
+      <button className="btn btn--red btn--block" disabled={!name.trim() || !who.length} onClick={() => {
+        if (task) editTask(project.id, task.id, name.trim(), who); else addTask(project.id, name.trim(), who);
+        toast(task ? "Task updated" : "Task assigned");
+        onClose();
+      }}>{task ? "Save task" : "Assign task"}</button>
     </Modal>
   );
 }
 
 export function Projects() {
-  const { me, projects, addProject, setBlur, toast } = useStore();
+  const { me, projects, setBlur } = useStore();
   const admin = me!.role === "admin";
-  const [assign, setAssign] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
-  const [name, setName] = useState("");
-  const target = projects.find((p) => p.id === assign);
+  const [assign, setAssign] = useState<{ projectId: string; task?: Task } | null>(null);
+  const target = projects.find((p) => p.id === assign?.projectId);
 
   return (
     <main className="page">
-      <PageHead title="Projects" intro="Work that fits no project goes under the company default project. Time is tracked against tasks."
-        actions={admin ? <button className="btn btn--red" onClick={() => { setName(""); setCreating(true); }}><Plus /> New project</button> : undefined} />
+      <PageHead title="Projects & Tasks" intro="Projects come from the company platform and cannot be created or edited here. Assign tasks under them; time is tracked against tasks. Work that fits no project goes under the company default project." />
       {projects.map((p) => (
         <section key={p.id} className="panel proj">
           <div className="panel__head">
@@ -48,7 +52,7 @@ export function Projects() {
                   <option value="default">Blur: company default</option><option value="on">Blur: on</option><option value="off">Blur: off</option>
                 </select>
               )}
-              <button className="btn btn--sm" onClick={() => setAssign(p.id)}><Plus /> Assign task</button>
+              <button className="btn btn--sm" onClick={() => setAssign({ projectId: p.id })}><Plus /> Assign task</button>
             </span>
           </div>
           {p.tasks.length === 0 ? <p className="panel__body muted">No tasks yet.</p> : (
@@ -58,6 +62,7 @@ export function Projects() {
                   <tr key={t.id}>
                     <td>{t.name}</td>
                     <td style={{ textAlign: "right" }}><span className="avatars" style={{ justifyContent: "flex-end" }}>{t.assignees.map((id) => <span key={id} className="avatar sm" title={userOf(id).name}>{userOf(id).initials}</span>)}</span></td>
+                    <td style={{ width: 90, textAlign: "right" }}><button className="btn btn--sm btn--ghost" aria-label={`Edit ${t.name}`} onClick={() => setAssign({ projectId: p.id, task: t })}><Pencil /> Edit</button></td>
                   </tr>
                 ))}
               </tbody>
@@ -65,13 +70,7 @@ export function Projects() {
           )}
         </section>
       ))}
-      {target && <TaskModal project={target} onClose={() => setAssign(null)} />}
-      {creating && (
-        <Modal title="New project" onClose={() => setCreating(false)}>
-          <Field label="Name"><input className="input" autoFocus maxLength={60} value={name} onChange={(e) => setName(e.target.value)} /></Field>
-          <button className="btn btn--red btn--block" disabled={!name.trim()} onClick={() => { addProject(name.trim()); setCreating(false); toast("Project created"); }}>Create project</button>
-        </Modal>
-      )}
+      {target && <TaskModal project={target} task={assign!.task} onClose={() => setAssign(null)} />}
     </main>
   );
 }

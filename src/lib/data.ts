@@ -1,32 +1,32 @@
-// Sample data for the admin panel prototype. All times are minutes from midnight; dates are "YYYY-MM-DD".
+// Sample data for the admin panel prototype. In the product, people, roles and projects come from the company platform. All times are minutes from midnight; dates are "YYYY-MM-DD".
 
 export type Role = "employee" | "pm" | "hr" | "admin";
-export const ROLE_LABEL: Record<Role, string> = { employee: "Employee", pm: "Project manager", hr: "HR", admin: "Admin" };
+export const ROLE_LABEL: Record<Role, string> = { employee: "Employee", pm: "Project Manager", hr: "Human Resources", admin: "Company Admin" };
 
-export interface User { id: string; name: string; title: string; initials: string; role: Role }
+export interface User { id: string; name: string; title: string; initials: string; role: Role; worksWeekends?: boolean }
 export interface Task { id: string; name: string; assignees: string[] }
-export interface Project { id: string; name: string; color: string; isDefault?: boolean; blur: "default" | "on" | "off"; tasks: Task[] }
+export interface Project { id: string; name: string; color: string; isDefault?: boolean; team?: string[]; blur: "default" | "on" | "off"; tasks: Task[] }
 export interface Session { start: number; end: number; projectId: string; taskId: string }
 export type ReqStatus = "pending" | "approved" | "rejected";
 export interface TimeRequest {
   id: string; userId: string; date: string; start: number; end: number; projectId: string; taskId: string; reason: string;
   status: ReqStatus; decidedBy?: string; comment?: string; auto?: boolean;
 }
-export interface Rules { fullH: number; earlyH: number; halfH: number; intervalMin: number; blur: boolean; editDays: number }
+export interface Rules { fullH: number; earlyH: number; halfH: number; intervalMin: number; blur: boolean; editDays: number; idleMin: number; workStart: string; workEnd: string }
 export interface Shot { id: string; minute: number; projectId: string; taskId: string; app: string; title: string; seed: number; blurred: boolean }
 
 export const NOW_MIN = 15 * 60 + 24; // "now" for today in the sample data
-export const DEFAULT_RULES: Rules = { fullH: 8, earlyH: 6.5, halfH: 4, intervalMin: 10, blur: false, editDays: 7 };
+export const DEFAULT_RULES: Rules = { fullH: 8, earlyH: 6.5, halfH: 4, intervalMin: 10, blur: false, editDays: 7, idleMin: 5, workStart: "09:00", workEnd: "18:00" };
 
 export const users: User[] = [
   { id: "u1", name: "Aarav Mehta", title: "Frontend Engineer", initials: "AM", role: "employee" },
   { id: "u2", name: "Rohan Desai", title: "Project Manager", initials: "RD", role: "pm" },
   { id: "u3", name: "Neha Kulkarni", title: "HR Manager", initials: "NK", role: "hr" },
-  { id: "u4", name: "Arjun Malhotra", title: "Administrator", initials: "AL", role: "admin" },
+  { id: "u4", name: "Arjun Malhotra", title: "Company Admin", initials: "AL", role: "admin" },
   { id: "u5", name: "Priya Nair", title: "Product Designer", initials: "PN", role: "employee" },
   { id: "u6", name: "Kabir Shah", title: "Data Engineer", initials: "KS", role: "employee" },
   { id: "u7", name: "Ishita Rao", title: "QA Analyst", initials: "IR", role: "employee" },
-  { id: "u8", name: "Vikram Joshi", title: "DevOps Engineer", initials: "VJ", role: "employee" },
+  { id: "u8", name: "Vikram Joshi", title: "DevOps Engineer", initials: "VJ", role: "employee", worksWeekends: true },
 ];
 export const userOf = (id: string) => users.find((u) => u.id === id)!;
 
@@ -37,15 +37,15 @@ export const initialProjects: Project[] = [
     { id: "t01", name: "Internal meeting", assignees: users.map((u) => u.id) },
     { id: "t02", name: "Interview candidates", assignees: ["u3", "u2"] },
     { id: "t03", name: "Training and learning", assignees: users.map((u) => u.id) } ] },
-  { id: "pr1", name: "PMS Platform", color: PROJECT_COLORS[1], blur: "default", tasks: [
+  { id: "pr1", name: "PMS Platform", color: PROJECT_COLORS[1], team: ["u1", "u2", "u5", "u7"], blur: "default", tasks: [
     { id: "t11", name: "Weekly score report", assignees: ["u1", "u2", "u7"] },
     { id: "t12", name: "Task assignment screen", assignees: ["u1", "u5"] } ] },
-  { id: "pr2", name: "FMS Workflows", color: PROJECT_COLORS[2], blur: "default", tasks: [
+  { id: "pr2", name: "FMS Workflows", color: PROJECT_COLORS[2], team: ["u1", "u2", "u7", "u8"], blur: "default", tasks: [
     { id: "t21", name: "Step builder", assignees: ["u1", "u8", "u2"] },
     { id: "t22", name: "Approval flow testing", assignees: ["u7", "u4"] } ] },
-  { id: "pr3", name: "Client Dashboards", color: PROJECT_COLORS[3], blur: "on", tasks: [
+  { id: "pr3", name: "Client Dashboards", color: PROJECT_COLORS[3], team: ["u6", "u8"], blur: "on", tasks: [
     { id: "t31", name: "Revenue dashboard", assignees: ["u6", "u8", "u4"] } ] },
-  { id: "pr4", name: "Brand Refresh", color: PROJECT_COLORS[4], blur: "default", tasks: [
+  { id: "pr4", name: "Brand Refresh", color: PROJECT_COLORS[4], team: ["u5"], blur: "default", tasks: [
     { id: "t41", name: "Landing page design", assignees: ["u5", "u3"] } ] },
 ];
 
@@ -57,6 +57,8 @@ export const TODAY = keyOf(new Date());
 export const addDays = (key: string, n: number) => { const d = dateOf(key); d.setDate(d.getDate() + n); return keyOf(d); };
 export const daysBetween = (a: string, b: string) => Math.round((dateOf(b).getTime() - dateOf(a).getTime()) / 86400000);
 export const isWeekend = (key: string) => { const d = dateOf(key).getDay(); return d === 0 || d === 6; };
+// Weekends are skipped unless the person's platform role works them.
+export const isOffDay = (userId: string, key: string) => isWeekend(key) && !userOf(userId).worksWeekends;
 export const fmtDate = (key: string, opts: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short" }) => dateOf(key).toLocaleDateString("en-GB", opts);
 export const monthDays = (ym: string) => { const [y, m] = ym.split("-").map(Number); return Array.from({ length: new Date(y, m, 0).getDate() }, (_, i) => `${ym}-${pad(i + 1)}`); };
 export const addMonths = (ym: string, n: number) => { const [y, m] = ym.split("-").map(Number); const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
@@ -80,7 +82,7 @@ export function sessionsFor(userId: string, date: string): Session[] {
   const out: Session[] = [];
   const r = rng(id);
   r(); r();
-  if (age >= 0 && age <= 100 && !isWeekend(date)) {
+  if (age >= 0 && age <= 100 && !isOffDay(userId, date)) {
     const kind = r();
     const target = kind < 0.04 ? 0 : kind < 0.1 ? 270 : kind < 0.18 ? 410 : 485 + Math.floor(r() * 50);
     const mine = initialProjects.flatMap((p) => p.tasks.filter((t) => t.assignees.includes(userId)).map((t) => ({ p: p.id, t: t.id, main: !p.isDefault })));

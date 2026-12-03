@@ -99,6 +99,7 @@ export function DateRange({ value, onChange }: { value: Range; onChange: (r: Ran
       <input className="input" type="date" aria-label="From date" value={value.from} max={value.to} onChange={(e) => e.target.value && onChange({ from: e.target.value, to: e.target.value > value.to ? e.target.value : value.to })} />
       <span className="muted">to</span>
       <input className="input" type="date" aria-label="To date" value={value.to} min={value.from} onChange={(e) => e.target.value && onChange({ from: e.target.value < value.from ? e.target.value : value.from, to: e.target.value })} />
+      {daysBetween(value.from, value.to) + 1 > MAX_DAYS && <span className="small muted">Only the first {MAX_DAYS} days are shown.</span>}
     </div>
   );
 }

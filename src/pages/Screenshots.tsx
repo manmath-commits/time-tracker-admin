@@ -1,30 +1,13 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Settings2, Trash2 } from "lucide-react";
 import { TODAY, addDays, clock, hm, isWeekend, pad, shotsFor, userOf, type Shot } from "../lib/data";
 import { canDeleteShots, useStore } from "../lib/store";
-import { DateNav, Field, Modal, PageHead, Seg, taskName } from "../components/ui";
+import { DateNav, Modal, PageHead, taskName } from "../components/ui";
 import { useMembers, useWorkFilters } from "../components/filters";
 import { ScreenThumb } from "../components/ScreenThumb";
 
 const lastWorkday = () => { let d = TODAY; while (isWeekend(d)) d = addDays(d, -1); return d; };
-
-function SettingsModal({ onClose }: { onClose: () => void }) {
-  const { rules, setRules, toast } = useStore();
-  const [interval, setIntervalMin] = useState(String(rules.intervalMin));
-  const [blur, setBlur] = useState<"on" | "off">(rules.blur ? "on" : "off");
-  return (
-    <Modal title="Screenshot settings" onClose={onClose}>
-      <Field label="Take a screenshot every">
-        <select className="select" value={interval} onChange={(e) => setIntervalMin(e.target.value)}>
-          {[1, 5, 10, 15, 30].map((n) => <option key={n} value={n}>{n} min</option>)}
-        </select>
-      </Field>
-      <div><span className="eyebrow" style={{ display: "block", marginBottom: 8 }}>Blur screenshots</span><Seg value={blur} onChange={setBlur} options={[["off", "No blur"], ["on", "Blur"]]} /></div>
-      <p className="small muted">Company default. A project can override blur on the Projects page. In the real product a change applies to new screenshots only; this prototype redraws its samples.</p>
-      <button className="btn btn--red btn--block" onClick={() => { setRules({ intervalMin: Number(interval), blur: blur === "on" }); toast("Screenshot settings saved"); onClose(); }}>Save settings</button>
-    </Modal>
-  );
-}
 
 const PAGE = 5; // people per page, so a full team does not load hundreds of images at once
 
@@ -36,7 +19,6 @@ export function Screenshots() {
   const [date, setDate] = useState(lastWorkday);
   const [page, setPage] = useState(0);
   const [open, setOpen] = useState<{ userId: string; i: number } | null>(null);
-  const [settings, setSettings] = useState(false);
 
   const shotsOf = (id: string): Shot[] => shotsFor(id, date, rules, projects).filter((s) => work.matches(s) && !deletedShots[s.id]);
   const deletedCount = members.ids.reduce((a, id) => a + shotsFor(id, date, rules, projects).filter((s) => deletedShots[s.id]).length, 0);
@@ -57,7 +39,7 @@ export function Screenshots() {
   return (
     <main className="page">
       <PageHead title="Screenshots" intro={`One every ${rules.intervalMin} min while the timer runs. ${rules.blur ? "Blurred by default." : "Not blurred by default."} Manual time has no screenshots.`}
-        actions={members.all ? <button className="btn" onClick={() => setSettings(true)}><Settings2 /> Settings</button> : undefined} />
+        actions={members.all ? <Link className="btn" to="/settings"><Settings2 /> Settings</Link> : undefined} />
       <div className="toolbar">{members.filter}{work.filters}<DateNav date={date} onChange={(d) => { setDate(d); setPage(0); }} /></div>
       <div className="totals">
         <div><span className="eyebrow">Worked</span><b>{hm(sum(["tracked", "manual"]))}</b></div>
@@ -111,7 +93,6 @@ export function Screenshots() {
           {mayDelete && <button className="btn btn--block btn--danger" onClick={() => remove(shot)}><Trash2 /> Delete screenshot</button>}
         </Modal>
       )}
-      {settings && <SettingsModal onClose={() => setSettings(false)} />}
     </main>
   );
 }

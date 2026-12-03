@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { TODAY, addDays, clock, fmtDate, userOf, type Project } from "../lib/data";
+import { TODAY, addDays, clock, fmtDate, toMin, userOf, type Project } from "../lib/data";
 import { useStore, type Entry } from "../lib/store";
 
 export function PageHead({ title, intro, actions }: { title: string; intro: string; actions?: ReactNode }) {
@@ -71,9 +71,11 @@ export function Axis() {
   return <div className="axis" aria-hidden>{Array.from({ length: 15 }, (_, i) => <span key={i} style={{ left: `${(i / 14) * 100}%` }}>{String(8 + i).padStart(2, "0")}</span>)}</div>;
 }
 export function Lane({ entries }: { entries: Entry[] }) {
-  const { projects } = useStore();
+  const { projects, rules } = useStore();
+  const from = toMin(rules.workStart), to = toMin(rules.workEnd);
   return (
     <div className="lane">
+      <i className="lane__work" style={{ left: `${pct(from)}%`, width: `${pct(to) - pct(from)}%` }} title={`Working hours ${rules.workStart}–${rules.workEnd}`} />
       {Array.from({ length: 15 }, (_, i) => <i key={i} className="tl__grid" style={{ left: `${(i / 14) * 100}%` }} />)}
       {entries.map((e, i) => (
         <i key={i} className={`lane__block ${e.kind}`} style={{ left: `${pct(e.start)}%`, width: `${pct(e.end) - pct(e.start)}%` }}

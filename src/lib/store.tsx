@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  DEFAULT_RULES, NOW_MIN, PROJECT_COLORS, TODAY, daysBetween, initialProjects, isWeekend, seedRequests, sessionsFor, userOf,
+  DEFAULT_RULES, NOW_MIN, TODAY, daysBetween, initialProjects, isOffDay, seedRequests, sessionsFor, userOf,
   type Project, type Rules, type TimeRequest, type User,
 } from "./data";
 
@@ -11,6 +11,7 @@ export const canApprove = (u: User, r: TimeRequest) => seesEveryone(u) && r.stat
 export const autoApproved = (u: User) => u.role === "hr";
 export const canDeleteShots = (u: User) => seesEveryone(u);
 export const canEdit = (u: User, r: TimeRequest) => r.status === "pending" && r.userId === u.id;
+export const managesSettings = (u: User) => seesEveryone(u);
 export const managesTasks = (u: User) => u.role === "pm" || u.role === "admin";
 
 export type Draft = Pick<TimeRequest, "date" | "start" | "end" | "projectId" | "taskId" | "reason">;
@@ -31,8 +32,8 @@ interface Store {
   rules: Rules;
   setRules: (r: Partial<Rules>) => void;
   projects: Project[];
-  addProject: (name: string) => void;
   addTask: (projectId: string, name: string, assignees: string[]) => void;
+  editTask: (projectId: string, taskId: string, name: string, assignees: string[]) => void;
   setBlur: (projectId: string, blur: Project["blur"]) => void;
   entries: (userId: string, date: string) => Entry[];
   totalMin: (userId: string, date: string) => number;
@@ -58,7 +59,7 @@ function keep(key: string, value: unknown) {
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [meId, setMeId] = useState<string>(() => load("ap-me", () => ""));
   const [requests, setRequests] = useState<TimeRequest[]>(() => load("ap-requests-v2", seedRequests));
-  const [rules, setRulesS] = useState<Rules>(() => load("ap-rules", () => DEFAULT_RULES));
+  const [rules, setRulesS] = useState<Rules>(() => ({ ...DEFAULT_RULES, ...load<Partial<Rules>>("ap-rules", () => ({})) }));
   const [projects, setProjects] = useState<Project[]>(() => load("ap-projects", () => initialProjects));
   const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
   const n = useRef(0);
@@ -106,7 +107,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (age < 0) return "future";
       const h = totalMin(userId, date) / 60;
       if (age === 0) return "progress";
-      if (h === 0) return isWeekend(date) ? "weekend" : "absent";
+      if (h === 0) return isOffDay(userId, date) ? "weekend" : "absent";
       return h >= rules.fullH ? "full" : h >= rules.earlyH ? "early" : h >= rules.halfH ? "half" : "short";
     };
 
@@ -132,8 +133,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       rules,
       setRules: (r) => setRulesS((p) => ({ ...p, ...r })),
       projects,
-      addProject: (name) => setProjects((ps) => [...ps, { id: `pr${Date.now()}`, name, color: PROJECT_COLORS[ps.length % PROJECT_COLORS.length], blur: "default", tasks: [] }]),
       addTask: (projectId, name, assignees) => setProjects((ps) => ps.map((p) => (p.id === projectId ? { ...p, tasks: [...p.tasks, { id: `t${Date.now()}`, name, assignees }] } : p))),
+      editTask: (projectId, taskId, name, assignees) => setProjects((ps) => ps.map((p) => (p.id === projectId ? { ...p, tasks: p.tasks.map((t) => (t.id === taskId ? { ...t, name, assignees } : t)) } : p))),
       setBlur: (projectId, blur) => setProjects((ps) => ps.map((p) => (p.id === projectId ? { ...p, blur } : p))),
       deletedShots,
       deleteShot: (id) => { if (me && canDeleteShots(me)) setDeletedShots((d) => ({ ...d, [id]: me.id })); },

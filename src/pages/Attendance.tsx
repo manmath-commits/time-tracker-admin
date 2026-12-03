@@ -54,7 +54,7 @@ export function Attendance() {
 
   return (
     <main className="page">
-      <PageHead title="Attendance" intro={`Start, end and total worked time. Full day from ${rules.fullH}h, early leave from ${rules.earlyH}h, half day from ${rules.halfH}h.`}
+      <PageHead title="Attendance" intro={`Start, end and total worked time. Full day from ${rules.fullH}h, early leave from ${rules.earlyH}h, half day from ${rules.halfH}h. Weekends are skipped according to each person's platform role.`}
         actions={<>
           <ExportMenu name={`attendance-${range.from}-to-${range.to}`} title={`Attendance ${range.from} to ${range.to}`} rows={() => [["Member", "Date", "Start", "End", "Total", "Status"], ...rows.map((r) => [userOf(r.id).name, r.date, r.start, r.end, r.total, DAY_LABEL[r.status]])]} />
           {members.all && <button className="btn" onClick={() => setSettings(true)}><Settings2 /> Rules</button>}
