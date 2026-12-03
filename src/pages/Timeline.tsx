@@ -1,0 +1,61 @@
+import { useState } from "react";
+import { TODAY, clock, hm, userOf } from "../lib/data";
+import { useStore } from "../lib/store";
+import { Axis, Chip, DateNav, Lane, LaneLegend, PageHead, Person, taskName } from "../components/ui";
+import { useMembers, useWorkFilters } from "../components/filters";
+
+export function Timeline() {
+  const { me, entries, projects } = useStore();
+  const members = useMembers();
+  const work = useWorkFilters(true);
+  const [date, setDate] = useState(TODAY);
+  const [picked, setPicked] = useState(me!.id);
+  const userId = members.ids.includes(picked) ? picked : members.ids[0];
+
+  const filtered = (id: string) => entries(id, date).filter(work.matches);
+  const total = (id: string) => filtered(id).reduce((a, e) => a + (e.kind === "pending" ? 0 : e.end - e.start), 0);
+  const list = filtered(userId);
+
+  return (
+    <main className="page">
+      <PageHead title="Timeline" intro={members.all ? "One day at a glance. Select a person to see their entries." : "Your day at a glance. Change the date to see another day."} />
+      <div className="toolbar">{members.filter}{work.filters}<DateNav date={date} onChange={setDate} /></div>
+
+      <section className="panel">
+        <div className="scroll">
+          <div className="tlrow" style={{ borderBottom: "1px solid var(--ink)" }}><span className="eyebrow">Member</span><Axis /><span className="eyebrow">Total</span></div>
+          {members.ids.map((id) => (
+            <button key={id} className={`tlrow${members.all && id === userId ? " on" : ""}`} onClick={() => setPicked(id)}>
+              <Person id={id} />
+              <Lane entries={filtered(id)} />
+              <span className="mono">{hm(total(id))}</span>
+            </button>
+          ))}
+        </div>
+        <div style={{ padding: "0 18px 14px" }}><LaneLegend /></div>
+      </section>
+
+      <section className="panel">
+        <div className="panel__head"><h2 className="h2">Entries · {userOf(userId).name}</h2><span className="mono small">{hm(total(userId))}</span></div>
+        {list.length === 0 ? <p className="empty muted">{work.active ? "Nothing matches these filters." : "Nothing recorded on this day."}</p> : (
+          <div className="scroll">
+            <table>
+              <thead><tr><th>Time</th><th>Project</th><th>Task</th><th>Method</th><th className="num">Total</th></tr></thead>
+              <tbody>
+                {list.map((e) => (
+                  <tr key={`${e.kind}-${e.start}`}>
+                    <td className="mono">{clock(e.start)}–{clock(e.end)}</td>
+                    <td><Chip p={projects.find((p) => p.id === e.projectId)} /></td>
+                    <td>{taskName(projects, e.projectId, e.taskId)}</td>
+                    <td>{e.kind === "tracked" ? <span className="badge">Tracker</span> : <span className={`badge ${e.kind === "manual" ? "approved" : "pending"}`}>{e.kind === "manual" ? "Manual · approved" : "Manual · pending"}</span>}</td>
+                    <td className="num">{hm(e.end - e.start)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}
