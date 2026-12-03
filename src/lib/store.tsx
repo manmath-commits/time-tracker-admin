@@ -7,6 +7,9 @@ import {
 // Access rules live here so every screen uses the same ones.
 export const seesEveryone = (u: User) => u.role === "hr" || u.role === "admin";
 export const canApprove = (u: User, r: TimeRequest) => seesEveryone(u) && r.status === "pending" && r.userId !== u.id;
+// HR's own manual time needs no approval; deleting screenshots is for HR and Admin
+export const autoApproved = (u: User) => u.role === "hr";
+export const canDeleteShots = (u: User) => seesEveryone(u);
 export const canEdit = (u: User, r: TimeRequest) => r.status === "pending" && r.userId === u.id;
 export const managesTasks = (u: User) => u.role === "pm" || u.role === "admin";
 
@@ -34,10 +37,12 @@ interface Store {
   entries: (userId: string, date: string) => Entry[];
   totalMin: (userId: string, date: string) => number;
   dayStatus: (userId: string, date: string) => DayStatus;
+  deletedShots: Record<string, string>;
+  deleteShot: (id: string) => void;
   toasts: { id: number; text: string }[];
   toast: (text: string) => void;
 }
-export interface Entry { start: number; end: number; projectId: string; taskId: string; kind: "tracked" | "manual" | "pending" }
+export interface Entry { id?: string; start: number; end: number; projectId: string; taskId: string; kind: "tracked" | "manual" | "pending" }
 
 const Ctx = createContext<Store | null>(null);
 export const useStore = () => useContext(Ctx)!;
@@ -52,14 +57,16 @@ function keep(key: string, value: unknown) {
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [meId, setMeId] = useState<string>(() => load("ap-me", () => ""));
-  const [requests, setRequests] = useState<TimeRequest[]>(() => load("ap-requests", seedRequests));
+  const [requests, setRequests] = useState<TimeRequest[]>(() => load("ap-requests-v2", seedRequests));
   const [rules, setRulesS] = useState<Rules>(() => load("ap-rules", () => DEFAULT_RULES));
   const [projects, setProjects] = useState<Project[]>(() => load("ap-projects", () => initialProjects));
   const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
   const n = useRef(0);
+  const [deletedShots, setDeletedShots] = useState<Record<string, string>>(() => load("ap-deleted-shots", () => ({}))); // shot id -> who deleted it
+  useEffect(() => keep("ap-deleted-shots", deletedShots), [deletedShots]);
 
   useEffect(() => keep("ap-me", meId), [meId]);
-  useEffect(() => keep("ap-requests", requests), [requests]);
+  useEffect(() => keep("ap-requests-v2", requests), [requests]);
   useEffect(() => keep("ap-rules", rules), [rules]);
   useEffect(() => keep("ap-projects", projects), [projects]);
 
@@ -88,7 +95,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const entries: Store["entries"] = (userId, date) => [
       ...sessionsFor(userId, date).map((s) => ({ ...s, kind: "tracked" as const })),
       ...requests.filter((r) => r.userId === userId && r.date === date && r.status !== "rejected")
-        .map((r) => ({ start: r.start, end: r.end, projectId: r.projectId, taskId: r.taskId, kind: r.status === "approved" ? ("manual" as const) : ("pending" as const) })),
+        .map((r) => ({ id: r.id, start: r.start, end: r.end, projectId: r.projectId, taskId: r.taskId, kind: r.status === "approved" ? ("manual" as const) : ("pending" as const) })),
     ].sort((a, b) => a.start - b.start);
 
     // pending time is never counted until it is approved
@@ -114,9 +121,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (id && (!existing || !canEdit(me, existing))) return "This request can no longer be changed.";
         const error = validate(d, me.id, id);
         if (error) return error;
+        const decision = autoApproved(me) ? { status: "approved" as const, auto: true } : { status: "pending" as const };
         setRequests((rs) => id
-          ? rs.map((r) => (r.id === id ? { ...r, ...d, reason: d.reason.trim() } : r))
-          : [{ ...d, reason: d.reason.trim(), id: `r${Date.now()}`, userId: me.id, status: "pending" }, ...rs]);
+          ? rs.map((r) => (r.id === id ? { ...r, ...d, reason: d.reason.trim(), ...decision } : r))
+          : [{ ...d, reason: d.reason.trim(), id: `r${Date.now()}`, userId: me.id, ...decision }, ...rs]);
         return null;
       },
       withdraw: (id) => setRequests((rs) => rs.filter((r) => !(r.id === id && me && canEdit(me, r)))),
@@ -127,9 +135,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       addProject: (name) => setProjects((ps) => [...ps, { id: `pr${Date.now()}`, name, color: PROJECT_COLORS[ps.length % PROJECT_COLORS.length], blur: "default", tasks: [] }]),
       addTask: (projectId, name, assignees) => setProjects((ps) => ps.map((p) => (p.id === projectId ? { ...p, tasks: [...p.tasks, { id: `t${Date.now()}`, name, assignees }] } : p))),
       setBlur: (projectId, blur) => setProjects((ps) => ps.map((p) => (p.id === projectId ? { ...p, blur } : p))),
+      deletedShots,
+      deleteShot: (id) => { if (me && canDeleteShots(me)) setDeletedShots((d) => ({ ...d, [id]: me.id })); },
       toasts, toast,
     };
-  }, [meId, requests, rules, projects, toasts, toast]);
+  }, [meId, requests, rules, projects, deletedShots, toasts, toast]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

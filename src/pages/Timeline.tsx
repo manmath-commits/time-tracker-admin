@@ -3,6 +3,7 @@ import { TODAY, clock, hm, userOf } from "../lib/data";
 import { useStore } from "../lib/store";
 import { Axis, Chip, DateNav, Lane, LaneLegend, PageHead, Person, taskName } from "../components/ui";
 import { useMembers, useWorkFilters } from "../components/filters";
+import { ExportMenu } from "../components/export";
 
 export function Timeline() {
   const { me, entries, projects } = useStore();
@@ -14,11 +15,15 @@ export function Timeline() {
 
   const filtered = (id: string) => entries(id, date).filter(work.matches);
   const total = (id: string) => filtered(id).reduce((a, e) => a + (e.kind === "pending" ? 0 : e.end - e.start), 0);
+  const requested = (id: string) => filtered(id).reduce((a, e) => a + (e.kind === "pending" ? e.end - e.start : 0), 0);
   const list = filtered(userId);
+  const method = { tracked: "Tracker", manual: "Manual (approved)", pending: "Requested (not approved)" };
+  const exportRows = () => [["Member", "Date", "From", "To", "Project", "Task", "Method", "Total"],
+    ...members.ids.flatMap((id) => filtered(id).map((e) => [userOf(id).name, date, clock(e.start), clock(e.end), projects.find((p) => p.id === e.projectId)?.name ?? "", taskName(projects, e.projectId, e.taskId), method[e.kind], hm(e.end - e.start)]))];
 
   return (
     <main className="page">
-      <PageHead title="Timeline" intro={members.all ? "One day at a glance. Select a person to see their entries." : "Your day at a glance. Change the date to see another day."} />
+      <PageHead title="Timeline" intro={members.all ? "One day at a glance. Select a person to see their entries." : "Your day at a glance. Change the date to see another day."} actions={<ExportMenu name={`timeline-${date}`} title={`Timeline ${date}`} rows={exportRows} />} />
       <div className="toolbar">{members.filter}{work.filters}<DateNav date={date} onChange={setDate} /></div>
 
       <section className="panel">
@@ -28,7 +33,7 @@ export function Timeline() {
             <button key={id} className={`tlrow${members.all && id === userId ? " on" : ""}`} onClick={() => setPicked(id)}>
               <Person id={id} />
               <Lane entries={filtered(id)} />
-              <span className="mono">{hm(total(id))}</span>
+              <span className="mono">{hm(total(id))}{requested(id) > 0 && <span className="requested">+{hm(requested(id))} req.</span>}</span>
             </button>
           ))}
         </div>
@@ -47,7 +52,7 @@ export function Timeline() {
                     <td className="mono">{clock(e.start)}–{clock(e.end)}</td>
                     <td><Chip p={projects.find((p) => p.id === e.projectId)} /></td>
                     <td>{taskName(projects, e.projectId, e.taskId)}</td>
-                    <td>{e.kind === "tracked" ? <span className="badge">Tracker</span> : <span className={`badge ${e.kind === "manual" ? "approved" : "pending"}`}>{e.kind === "manual" ? "Manual · approved" : "Manual · pending"}</span>}</td>
+                    <td>{e.kind === "tracked" ? <span className="badge">Tracker</span> : <span className={`badge ${e.kind === "manual" ? "manual" : "pending"}`}>{e.kind === "manual" ? "Manual · approved" : "Requested · not approved"}</span>}</td>
                     <td className="num">{hm(e.end - e.start)}</td>
                   </tr>
                 ))}

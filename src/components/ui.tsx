@@ -64,7 +64,7 @@ export function Toasts() {
   return <div className="toasts" aria-live="polite">{toasts.map((t) => <div className="toast" key={t.id}>{t.text}</div>)}</div>;
 }
 
-// Single-lane day timeline: green = tracked or approved, striped = pending, blank = not tracked.
+// Single-lane day timeline: green = tracker, blue = manual (approved), striped = requested, blank = not tracked.
 const START = 8 * 60, END = 22 * 60;
 const pct = (m: number) => ((Math.min(Math.max(m, START), END) - START) / (END - START)) * 100;
 export function Axis() {
@@ -77,11 +77,11 @@ export function Lane({ entries }: { entries: Entry[] }) {
       {Array.from({ length: 15 }, (_, i) => <i key={i} className="tl__grid" style={{ left: `${(i / 14) * 100}%` }} />)}
       {entries.map((e, i) => (
         <i key={i} className={`lane__block ${e.kind}`} style={{ left: `${pct(e.start)}%`, width: `${pct(e.end) - pct(e.start)}%` }}
-          title={`${clock(e.start)}–${clock(e.end)} · ${taskName(projects, e.projectId, e.taskId)}${e.kind === "pending" ? " (pending approval)" : e.kind === "manual" ? " (manual, approved)" : ""}`} />
+          title={`${clock(e.start)}–${clock(e.end)} · ${taskName(projects, e.projectId, e.taskId)}${e.kind === "pending" ? " (requested, not approved)" : e.kind === "manual" ? " (manual, approved)" : " (tracker)"}`} />
       ))}
     </div>
   );
 }
 export const LaneLegend = () => (
-  <div className="legend"><span><i style={{ background: "var(--green)" }} />Tracked / approved</span><span><i className="pend" />Pending approval</span><span><i className="blank" />Not tracked</span></div>
+  <div className="legend"><span><i style={{ background: "var(--green)" }} />Tracked</span><span><i className="man" />Manual (approved)</span><span><i className="pend" />Requested (not approved)</span><span><i className="blank" />Not tracked</span></div>
 );

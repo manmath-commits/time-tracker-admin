@@ -21,6 +21,9 @@ These checks run in the browser only. The server must enforce them again.
 
 ## Rules assumed
 - A request can be edited or withdrawn only while pending; a decision is final.
+- Time added by HR is approved automatically.
+- HR and Admin can delete screenshots. The tracked time stays.
+- Exports: Excel, CSV and PDF.
 - Requests go back at most 7 days and cannot overlap tracked or requested time.
 - Pending time never counts. Approved time counts in hours and attendance.
 - Attendance: full day from 8h, early leave from 6.5h, half day from 4h (editable).

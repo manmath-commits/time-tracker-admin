@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Download, Settings2 } from "lucide-react";
+import { Settings2 } from "lucide-react";
 import { TODAY, clock, fmtDate, hm, userOf } from "../lib/data";
 import { DAY_LABEL, useStore, type DayStatus } from "../lib/store";
 import { Field, Modal, PageHead, Person } from "../components/ui";
-import { DateRange, FilterMenu, downloadCsv, preset, rangeDays, useMembers } from "../components/filters";
+import { ExportMenu } from "../components/export";
+import { DateRange, FilterMenu, preset, rangeDays, useMembers } from "../components/filters";
 
 function RulesModal({ onClose }: { onClose: () => void }) {
   const { rules, setRules, toast } = useStore();
@@ -55,7 +56,7 @@ export function Attendance() {
     <main className="page">
       <PageHead title="Attendance" intro={`Start, end and total worked time. Full day from ${rules.fullH}h, early leave from ${rules.earlyH}h, half day from ${rules.halfH}h.`}
         actions={<>
-          <button className="btn" onClick={() => downloadCsv(`attendance-${range.from}-to-${range.to}.csv`, [["Member", "Date", "Start", "End", "Total", "Status"], ...rows.map((r) => [userOf(r.id).name, r.date, r.start, r.end, r.total, DAY_LABEL[r.status]])])}><Download /> Export CSV</button>
+          <ExportMenu name={`attendance-${range.from}-to-${range.to}`} title={`Attendance ${range.from} to ${range.to}`} rows={() => [["Member", "Date", "Start", "End", "Total", "Status"], ...rows.map((r) => [userOf(r.id).name, r.date, r.start, r.end, r.total, DAY_LABEL[r.status]])]} />
           {members.all && <button className="btn" onClick={() => setSettings(true)}><Settings2 /> Rules</button>}
         </>} />
       <div className="toolbar">
@@ -87,7 +88,7 @@ export function Attendance() {
                 ))}
               </tbody>
             </table>
-            {rows.length > 300 && <p className="panel__body small muted">Showing the latest 300 of {rows.length}. Export CSV has them all.</p>}
+            {rows.length > 300 && <p className="panel__body small muted">Showing the latest 300 of {rows.length}. Export has them all.</p>}
           </div>
         )}
       </section>

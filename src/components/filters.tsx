@@ -102,11 +102,3 @@ export function DateRange({ value, onChange }: { value: Range; onChange: (r: Ran
     </div>
   );
 }
-
-export function downloadCsv(name: string, rows: (string | number)[][]) {
-  // quote every cell, and stop spreadsheet apps from reading typed text as a formula
-  const cell = (v: string | number) => `"${String(v).replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"`;
-  const url = URL.createObjectURL(new Blob([rows.map((r) => r.map(cell).join(",")).join("\n")], { type: "text/csv" }));
-  Object.assign(document.createElement("a"), { href: url, download: name }).click();
-  URL.revokeObjectURL(url);
-}

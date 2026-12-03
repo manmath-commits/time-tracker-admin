@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Settings2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Settings2, Trash2 } from "lucide-react";
 import { TODAY, addDays, clock, hm, isWeekend, pad, shotsFor, userOf, type Shot } from "../lib/data";
-import { useStore } from "../lib/store";
+import { canDeleteShots, useStore } from "../lib/store";
 import { DateNav, Field, Modal, PageHead, Seg, taskName } from "../components/ui";
 import { useMembers, useWorkFilters } from "../components/filters";
 import { ScreenThumb } from "../components/ScreenThumb";
@@ -29,7 +29,8 @@ function SettingsModal({ onClose }: { onClose: () => void }) {
 const PAGE = 5; // people per page, so a full team does not load hundreds of images at once
 
 export function Screenshots() {
-  const { rules, projects, entries } = useStore();
+  const { me, rules, projects, entries, deletedShots, deleteShot, toast } = useStore();
+  const mayDelete = canDeleteShots(me!);
   const members = useMembers();
   const work = useWorkFilters();
   const [date, setDate] = useState(lastWorkday);
@@ -37,14 +38,21 @@ export function Screenshots() {
   const [open, setOpen] = useState<{ userId: string; i: number } | null>(null);
   const [settings, setSettings] = useState(false);
 
-  const shotsOf = (id: string): Shot[] => shotsFor(id, date, rules, projects).filter(work.matches);
+  const shotsOf = (id: string): Shot[] => shotsFor(id, date, rules, projects).filter((s) => work.matches(s) && !deletedShots[s.id]);
+  const deletedCount = members.ids.reduce((a, id) => a + shotsFor(id, date, rules, projects).filter((s) => deletedShots[s.id]).length, 0);
+  const remove = (s: Shot) => {
+    if (!window.confirm(`Delete the ${clock(s.minute)} screenshot? This cannot be undone. The tracked time stays.`)) return;
+    deleteShot(s.id);
+    toast("Screenshot deleted");
+  };
   const minutes = (id: string, kinds: string[]) => entries(id, date).filter((e) => kinds.includes(e.kind) && work.matches(e)).reduce((a, e) => a + e.end - e.start, 0);
   const sum = (kinds: string[]) => members.ids.reduce((a, id) => a + minutes(id, kinds), 0);
   const withShots = members.ids.filter((id) => shotsOf(id).length > 0);
   const pages = Math.max(1, Math.ceil(withShots.length / PAGE));
   const current = Math.min(page, pages - 1);
   const openShots = open ? shotsOf(open.userId) : [];
-  const shot = open ? openShots[open.i] : undefined;
+  const at = open ? Math.min(open.i, openShots.length - 1) : 0; // stays valid after a delete
+  const shot = open ? openShots[at] : undefined;
 
   return (
     <main className="page">
@@ -56,6 +64,7 @@ export function Screenshots() {
         <div><span className="eyebrow">Tracked</span><b>{hm(sum(["tracked"]))}</b></div>
         <div><span className="eyebrow">Manually added</span><b>{hm(sum(["manual"]))}</b></div>
         <div><span className="eyebrow">Screenshots</span><b>{members.ids.reduce((a, id) => a + shotsOf(id).length, 0)}</b></div>
+        {deletedCount > 0 && <div><span className="eyebrow">Deleted</span><b>{deletedCount}</b></div>}
       </div>
 
       {withShots.length === 0 && <section className="panel"><p className="empty muted">No screenshots match these filters.</p></section>}
@@ -69,10 +78,13 @@ export function Screenshots() {
                 <div className="hour"><b>{pad(h)}:00 – {pad(h + 1)}:00</b></div>
                 <div className="shots">
                   {shots.map((s, i) => Math.floor(s.minute / 60) !== h ? null : (
-                    <button key={s.id} className="shot" onClick={() => setOpen({ userId: id, i })}>
-                      <ScreenThumb shot={s} />
-                      <div className="shot__meta"><b><span style={{ color: "var(--ink)" }}>{clock(s.minute)}</span></b><span>{taskName(projects, s.projectId, s.taskId)}</span></div>
-                    </button>
+                    <div key={s.id} className="shotwrap">
+                      <button className="shot" onClick={() => setOpen({ userId: id, i })}>
+                        <ScreenThumb shot={s} />
+                        <div className="shot__meta"><b><span style={{ color: "var(--ink)" }}>{clock(s.minute)}</span></b><span>{taskName(projects, s.projectId, s.taskId)}</span></div>
+                      </button>
+                      {mayDelete && <button className="shot__del" aria-label={`Delete screenshot at ${clock(s.minute)}`} onClick={() => remove(s)}><Trash2 size={14} /></button>}
+                    </div>
                   ))}
                 </div>
               </div>
@@ -92,10 +104,11 @@ export function Screenshots() {
         <Modal title={`${userOf(open.userId).name} · ${clock(shot.minute)}`} onClose={() => setOpen(null)} wide>
           <ScreenThumb shot={shot} large />
           <div className="row">
-            <button className="btn btn--sm" disabled={open.i === 0} onClick={() => setOpen({ ...open, i: open.i - 1 })}><ChevronLeft /> Previous</button>
+            <button className="btn btn--sm" disabled={at === 0} onClick={() => setOpen({ ...open, i: at - 1 })}><ChevronLeft /> Previous</button>
             <span className="small muted">{projects.find((p) => p.id === shot.projectId)?.name} · {taskName(projects, shot.projectId, shot.taskId)} · {shot.app}</span>
-            <button className="btn btn--sm" disabled={open.i === openShots.length - 1} onClick={() => setOpen({ ...open, i: open.i + 1 })}>Next <ChevronRight /></button>
+            <button className="btn btn--sm" disabled={at === openShots.length - 1} onClick={() => setOpen({ ...open, i: at + 1 })}>Next <ChevronRight /></button>
           </div>
+          {mayDelete && <button className="btn btn--block btn--danger" onClick={() => remove(shot)}><Trash2 /> Delete screenshot</button>}
         </Modal>
       )}
       {settings && <SettingsModal onClose={() => setSettings(false)} />}

@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { Check, Download, Lock, Pencil, Plus, X } from "lucide-react";
+import { Check, Lock, Pencil, Plus, X } from "lucide-react";
 import { TODAY, clock, fmtDate, hm, toMin, userOf, type ReqStatus, type TimeRequest } from "../lib/data";
-import { canApprove, canEdit, useStore } from "../lib/store";
+import { autoApproved, canApprove, canEdit, useStore } from "../lib/store";
 import { Chip, Field, Modal, PageHead, Person, taskName } from "../components/ui";
-import { downloadCsv, useMembers, useWorkFilters } from "../components/filters";
+import { ExportMenu } from "../components/export";
+import { DaySlots } from "../components/DaySlots";
+import { useMembers, useWorkFilters } from "../components/filters";
 
 function RequestForm({ request, onClose }: { request: TimeRequest | null; onClose: () => void }) {
   const { me, projects, saveRequest, rules, toast } = useStore();
@@ -21,12 +23,12 @@ function RequestForm({ request, onClose }: { request: TimeRequest | null; onClos
     if (!chosen) return setError("Choose a task.");
     const err = saveRequest({ date, start: from ? toMin(from) : NaN, end: to ? toMin(to) : NaN, projectId: chosen.p.id, taskId: task, reason }, request?.id);
     if (err) return setError(err);
-    toast(request ? "Request updated" : "Request sent for approval");
+    toast(autoApproved(me!) ? "Time added and approved automatically" : request ? "Request updated" : "Request sent for approval");
     onClose();
   };
 
   return (
-    <Modal title={request ? "Edit time request" : "Add time"} onClose={onClose}>
+    <Modal title={request ? "Edit time request" : "Add time"} onClose={onClose} wide>
       <form onSubmit={submit} noValidate style={{ display: "grid", gap: 14 }}>
         <Field label="Task">
           <select className="select" value={task} onChange={(e) => setTask(e.target.value)}>
@@ -41,10 +43,11 @@ function RequestForm({ request, onClose }: { request: TimeRequest | null; onClos
           <Field label="From"><input className="input" type="time" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
           <Field label="To"><input className="input" type="time" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
         </div>
+        <DaySlots date={date} editingId={request?.id} from={from} to={to} onPick={(a, b) => { setFrom(clock(a)); setTo(clock(b)); setError(""); }} />
         <Field label="Reason"><textarea className="input" rows={3} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Client call away from the laptop" /></Field>
         {error && <p className="error" role="alert">{error}</p>}
-        <p className="small muted">Up to {rules.editDays} days back. You can change the request until HR approves or rejects it.</p>
-        <button className="btn btn--red btn--block" type="submit">{request ? "Save changes" : "Send for approval"}</button>
+        <p className="small muted">Up to {rules.editDays} days back. {autoApproved(me!) ? "As HR, your time is approved automatically and cannot be changed afterwards." : "You can change the request until HR approves or rejects it."}</p>
+        <button className="btn btn--red btn--block" type="submit">{autoApproved(me!) ? "Add time" : request ? "Save changes" : "Send for approval"}</button>
       </form>
     </Modal>
   );
@@ -70,7 +73,7 @@ export function Requests() {
     <main className="page">
       <PageHead title="Time requests" intro={all ? "Missed time that staff have added. Approve or reject it; approved time counts as tracked." : "Add time the tracker missed and follow its approval status."}
         actions={<>
-          <button className="btn" onClick={() => downloadCsv(`time-requests-${tab}.csv`, [["Member", "Project", "Task", "Reason", "Date", "From", "To", "Requested", "Status"], ...rows.map((r) => [userOf(r.userId).name, projects.find((p) => p.id === r.projectId)?.name ?? "", taskName(projects, r.projectId, r.taskId), r.reason, r.date, clock(r.start), clock(r.end), hm(r.end - r.start), r.status])])}><Download /> Export CSV</button>
+          <ExportMenu name={`time-requests-${tab}`} title={`Time requests - ${tab}`} rows={() => [["Member", "Project", "Task", "Reason", "Date", "From", "To", "Requested", "Status"], ...rows.map((r) => [userOf(r.userId).name, projects.find((p) => p.id === r.projectId)?.name ?? "", taskName(projects, r.projectId, r.taskId), r.reason, r.date, clock(r.start), clock(r.end), hm(r.end - r.start), r.auto ? "auto-approved" : r.status])]} />
           <button className="btn btn--red" onClick={() => setForm("new")}><Plus /> Add time</button>
         </>} />
 
@@ -121,7 +124,7 @@ export function Requests() {
                       ) : (
                         <div>
                           <span className={`badge ${r.status}`}><Lock size={11} style={{ verticalAlign: -1, marginRight: 4 }} />{r.status === "approved" ? "Approved" : "Rejected"}</span>
-                          <div className="small muted">by {r.decidedBy ? userOf(r.decidedBy).name : "—"}{r.comment ? ` · ${r.comment}` : ""}</div>
+                          <div className="small muted">{r.auto ? "Auto-approved (HR)" : `by ${r.decidedBy ? userOf(r.decidedBy).name : "—"}`}{r.comment ? ` · ${r.comment}` : ""}</div>
                         </div>
                       )}
                     </td>

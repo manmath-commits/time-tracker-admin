@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { Download } from "lucide-react";
 import { TODAY, dateOf, fmtDate, hm, isWeekend, userOf } from "../lib/data";
 import { useStore } from "../lib/store";
 import { PageHead, Person } from "../components/ui";
-import { DateRange, downloadCsv, preset, rangeDays, useMembers, useWorkFilters } from "../components/filters";
+import { ExportMenu } from "../components/export";
+import { DateRange, preset, rangeDays, useMembers, useWorkFilters } from "../components/filters";
 
 export function Hours() {
   const { entries } = useStore();
@@ -21,13 +21,12 @@ export function Hours() {
   const total = members.ids.reduce((a, id) => a + sum(id), 0);
   const worked = single ? days.filter((d) => cell(single, d) > 0).length : 0;
 
-  const exportCsv = () => downloadCsv(`tracked-hours-${range.from}-to-${range.to}.csv`,
-    [["Member", ...days, "Total"], ...rows.map((id) => [userOf(id).name, ...days.map((d) => hm(cell(id, d))), hm(sum(id))])]);
+  const exportRows = () => [["Member", ...days, "Total"], ...rows.map((id) => [userOf(id).name, ...days.map((d) => hm(cell(id, d))), hm(sum(id))])];
 
   return (
     <main className="page">
       <PageHead title="Tracked hours" intro="Hours per calendar day and the total for the period. Approved manual time is included; pending time is not."
-        actions={<button className="btn" onClick={exportCsv}><Download /> Export CSV</button>} />
+        actions={<ExportMenu name={`tracked-hours-${range.from}-to-${range.to}`} title={`Tracked hours ${range.from} to ${range.to}`} rows={exportRows} />} />
       <div className="toolbar">
         {members.filter}
         {work.filters}

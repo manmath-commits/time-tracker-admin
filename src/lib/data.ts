@@ -10,7 +10,7 @@ export interface Session { start: number; end: number; projectId: string; taskId
 export type ReqStatus = "pending" | "approved" | "rejected";
 export interface TimeRequest {
   id: string; userId: string; date: string; start: number; end: number; projectId: string; taskId: string; reason: string;
-  status: ReqStatus; decidedBy?: string; comment?: string;
+  status: ReqStatus; decidedBy?: string; comment?: string; auto?: boolean;
 }
 export interface Rules { fullH: number; earlyH: number; halfH: number; intervalMin: number; blur: boolean; editDays: number }
 export interface Shot { id: string; minute: number; projectId: string; taskId: string; app: string; title: string; seed: number; blurred: boolean }
@@ -130,11 +130,12 @@ export function seedRequests(): TimeRequest[] {
       const k = s.findIndex((x, n) => n > 0 && x.start - s[n - 1].end >= 12);
       if (k < 0 || out.some((o) => o.userId === userId && o.date === date)) continue;
       const start = s[k - 1].end + 1;
-      const status: ReqStatus = i < 8 ? "pending" : i < 11 ? "approved" : "rejected";
+      // HR requests are approved automatically
+      const status: ReqStatus = userId === "u3" ? "approved" : i < 8 ? "pending" : i < 11 ? "approved" : "rejected";
       out.push({
         id: `r${i}`, userId, date, start, end: Math.min(s[k].start - 1, start + 40), projectId: s[k].projectId, taskId: s[k].taskId,
         reason: reasons[i % reasons.length], status,
-        ...(status !== "pending" ? { decidedBy: "u3", comment: status === "rejected" ? "No meeting found for this slot." : undefined } : {}),
+        ...(userId === "u3" ? { auto: true } : status !== "pending" ? { decidedBy: "u3", comment: status === "rejected" ? "No meeting found for this slot." : undefined } : {}),
       });
       break;
     }
