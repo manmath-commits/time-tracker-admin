@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Check, Lock, Pencil, Plus, X } from "lucide-react";
+import { Check, Lock, Pencil, Plus, Trash2, X } from "lucide-react";
 import { TODAY, clock, fmtDate, hm, toMin, userOf, type ReqStatus, type TimeRequest } from "../lib/data";
-import { autoApproved, canApprove, canEdit, useStore } from "../lib/store";
+import { autoApproved, canApprove, canDeleteRequest, canEdit, useStore } from "../lib/store";
 import { Chip, Field, Modal, PageHead, Person, taskName } from "../components/ui";
 import { ExportMenu } from "../components/export";
 import { DaySlots } from "../components/DaySlots";
@@ -54,7 +54,7 @@ function RequestForm({ request, onClose }: { request: TimeRequest | null; onClos
 }
 
 export function Requests() {
-  const { me, requests, projects, decide, withdraw, toast } = useStore();
+  const { me, requests, projects, decide, withdraw, deleteRequest, toast } = useStore();
   const members = useMembers();
   const work = useWorkFilters();
   const all = members.all;
@@ -64,6 +64,12 @@ export function Requests() {
   const [form, setForm] = useState<TimeRequest | "new" | null>(null);
   const [rejecting, setRejecting] = useState<TimeRequest | null>(null);
   const [comment, setComment] = useState("");
+
+  const remove = (r: TimeRequest) => {
+    if (!window.confirm(`Delete ${userOf(r.userId).name}'s approved time on ${fmtDate(r.date)}, ${clock(r.start)}–${clock(r.end)}? It will no longer count and cannot be restored.`)) return;
+    deleteRequest(r.id);
+    toast("Approved time deleted");
+  };
 
   // role decides whose requests are visible; the filters only narrow that
   const scoped = requests.filter((r) => members.ids.includes(r.userId) && work.matches(r) && (!from || r.date >= from) && (!to || r.date <= to));
@@ -125,6 +131,7 @@ export function Requests() {
                         <div>
                           <span className={`badge ${r.status}`}><Lock size={11} style={{ verticalAlign: -1, marginRight: 4 }} />{r.status === "approved" ? "Approved" : "Rejected"}</span>
                           <div className="small muted">{r.auto ? "Auto-approved (HR)" : `by ${r.decidedBy ? userOf(r.decidedBy).name : "—"}`}{r.comment ? ` · ${r.comment}` : ""}</div>
+                          {canDeleteRequest(me!, r) && <button className="btn btn--sm btn--danger" style={{ marginTop: 6 }} aria-label={`Delete approved time of ${userOf(r.userId).name} on ${fmtDate(r.date)}`} onClick={() => remove(r)}><Trash2 /> Delete</button>}
                         </div>
                       )}
                     </td>

@@ -18,6 +18,7 @@ people, roles and projects come from the platform.
 | Approve / reject manual time (never their own) | | | Yes | Yes |
 | Attendance rules and tracker settings | | | Yes | Yes |
 | Delete screenshots | | | Yes | Yes |
+| Delete approved time requests | | | Yes | Yes |
 | Assign tasks | | Yes | | Yes |
 | Per-project screenshot blur | | | | Yes |
 
@@ -33,6 +34,7 @@ These checks run in the browser only. The server must enforce them again.
 - Screenshots are never deleted automatically.
 - Time added by HR is approved automatically.
 - Human Resources and Company Admin can delete screenshots. The tracked time stays.
+- Human Resources and Company Admin can delete an approved time request. That time stops counting and the slot becomes free.
 - Exports: Excel, CSV and PDF.
 - Requests go back at most 7 days (setting: 1 to 30) and cannot overlap tracked or requested time.
 - Pending time never counts. Approved time counts in hours and attendance.

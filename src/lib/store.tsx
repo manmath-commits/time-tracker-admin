@@ -10,6 +10,8 @@ export const canApprove = (u: User, r: TimeRequest) => seesEveryone(u) && r.stat
 // HR's own manual time needs no approval; deleting screenshots is for HR and Admin
 export const autoApproved = (u: User) => u.role === "hr";
 export const canDeleteShots = (u: User) => seesEveryone(u);
+// HR and Admin can remove time that was already approved; it then stops counting
+export const canDeleteRequest = (u: User, r: TimeRequest) => seesEveryone(u) && r.status === "approved";
 export const canEdit = (u: User, r: TimeRequest) => r.status === "pending" && r.userId === u.id;
 export const managesSettings = (u: User) => seesEveryone(u);
 export const managesTasks = (u: User) => u.role === "pm" || u.role === "admin";
@@ -28,6 +30,7 @@ interface Store {
   validate: (d: Draft, userId: string, ignoreId?: string) => string | null;
   saveRequest: (d: Draft, id?: string) => string | null;
   withdraw: (id: string) => void;
+  deleteRequest: (id: string) => void;
   decide: (id: string, status: "approved" | "rejected", comment?: string) => void;
   rules: Rules;
   setRules: (r: Partial<Rules>) => void;
@@ -129,6 +132,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return null;
       },
       withdraw: (id) => setRequests((rs) => rs.filter((r) => !(r.id === id && me && canEdit(me, r)))),
+      deleteRequest: (id) => setRequests((rs) => rs.filter((r) => !(r.id === id && me && canDeleteRequest(me, r)))),
       decide: (id, status, comment) => setRequests((rs) => rs.map((r) => (r.id === id && me && canApprove(me, r) ? { ...r, status, decidedBy: me.id, comment: comment?.trim() || undefined } : r))),
       rules,
       setRules: (r) => setRulesS((p) => ({ ...p, ...r })),
