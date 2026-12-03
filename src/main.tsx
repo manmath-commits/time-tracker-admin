@@ -25,7 +25,7 @@ function Login() {
       </div>
       <main className="login__form">
         <div className="login__box">
-          <img src="/logo.png" alt="Tech Exactly" />
+          <img src={`${import.meta.env.BASE_URL}logo.png`} alt="Tech Exactly" />
           <h1 className="title" style={{ fontSize: 28, marginTop: 0 }}>Sign in</h1>
           <p className="login__fine">Prototype: there is no real sign-in. Pick a sample account to see what that role can access.</p>
           {users.slice(0, 4).map((u) => (
@@ -48,7 +48,7 @@ function Shell() {
   return (
     <div className="app">
       <aside className="rail">
-        <div className="rail__logo"><img src="/logo.png" alt="Tech Exactly" /></div>
+        <div className="rail__logo"><img src={`${import.meta.env.BASE_URL}logo.png`} alt="Tech Exactly" /></div>
         <nav className="rail__nav" aria-label="Main">
           <div className="rail__group">
             <NavLink to="/requests" className={link}><ClipboardList />Time requests{waiting > 0 && <span className="count">{waiting}</span>}</NavLink>
@@ -84,5 +84,5 @@ function Shell() {
 }
 
 createRoot(document.getElementById("root")!).render(
-  <StrictMode><StoreProvider><BrowserRouter><Shell /></BrowserRouter></StoreProvider></StrictMode>,
+  <StrictMode><StoreProvider><BrowserRouter basename={import.meta.env.BASE_URL}><Shell /></BrowserRouter></StoreProvider></StrictMode>,
 );
