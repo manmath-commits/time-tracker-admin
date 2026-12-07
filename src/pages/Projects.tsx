@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pencil, Plus, Users } from "lucide-react";
+import { Pencil, Plus, Search, Users } from "lucide-react";
 import { userOf, users, type Project, type Task } from "../lib/data";
 import { useStore } from "../lib/store";
 import { Chip, Field, Modal, PageHead } from "../components/ui";
@@ -93,6 +93,13 @@ export function Projects() {
   const company = projects.find((p) => p.isCompany)!;
   const target = open ? projects.find((p) => p.id === open.projectId) : undefined;
 
+  // A match on the project name shows all its tasks; otherwise only the matching tasks are listed.
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const tasksShown = (p: Project) => (!q || p.name.toLowerCase().includes(q) ? p.tasks : p.tasks.filter((t) => t.name.toLowerCase().includes(q)));
+  const shown = (p: Project) => !q || p.name.toLowerCase().includes(q) || tasksShown(p).length > 0;
+  const others = projects.filter((p) => !p.isCompany && shown(p));
+
   const panel = (p: Project) => (
     <section key={p.id} className="panel proj">
       <div className="panel__head">
@@ -111,7 +118,7 @@ export function Projects() {
         <table>
           <thead><tr><th>Task</th><th style={{ textAlign: "right" }}>Assigned to</th><th /></tr></thead>
           <tbody>
-            {p.tasks.map((t) => (
+            {tasksShown(p).map((t) => (
               <tr key={t.id}>
                 <td>{t.name}</td>
                 <td style={{ textAlign: "right" }}><Assigned ids={t.assignees} /></td>
@@ -128,11 +135,26 @@ export function Projects() {
     <main className="page">
       <PageHead title="Projects & Tasks" intro="Add a task, choose who can track it, and change that at any time. Projects come from the company platform." />
 
-      <h2 className="section">{company.name} <span className="small muted">Company folder</span></h2>
-      {panel(company)}
+      <label className="search">
+        <Search />
+        <input className="input" type="search" aria-label="Search projects and tasks" placeholder="Search projects or tasks" value={query} onChange={(e) => setQuery(e.target.value)} />
+      </label>
 
-      <h2 className="section">Projects <span className="small muted">Each starts with four default tasks</span></h2>
-      {projects.filter((p) => !p.isCompany).map(panel)}
+      {shown(company) && (
+        <>
+          <h2 className="section">{company.name} <span className="small muted">Company folder</span></h2>
+          {panel(company)}
+        </>
+      )}
+
+      {others.length > 0 && (
+        <>
+          <h2 className="section">Projects <span className="small muted">Each starts with four default tasks</span></h2>
+          {others.map(panel)}
+        </>
+      )}
+
+      {!shown(company) && others.length === 0 && <p className="muted" role="status">No project or task matches "{query.trim()}".</p>}
 
       {open?.kind === "people" && target && <ProjectModal project={target} onClose={() => setOpen(null)} />}
       {open?.kind === "task" && target && <TaskModal project={target} task={target.tasks.find((t) => t.id === open.taskId)} onClose={() => setOpen(null)} />}

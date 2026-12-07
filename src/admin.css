@@ -107,3 +107,6 @@ a.btn { text-decoration: none; color: inherit; }
 .tickcol input { accent-color: var(--red); width: 16px; height: 16px; }
 .checkall { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .empty-row { padding: 16px 18px; }
+.search { position: relative; display: block; max-width: 360px; }
+.search svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; color: var(--ink-3); }
+.search .input { width: 100%; padding-left: 34px; }
