@@ -6,7 +6,7 @@ import { useMembers, useWorkFilters } from "../components/filters";
 import { ExportMenu } from "../components/export";
 
 export function Timeline() {
-  const { me, entries, projects } = useStore();
+  const { me, visibleEntries: entries, projects } = useStore();
   const members = useMembers();
   const work = useWorkFilters(true);
   const [date, setDate] = useState(TODAY);
@@ -23,7 +23,7 @@ export function Timeline() {
 
   return (
     <main className="page">
-      <PageHead title="Timeline" intro={members.all ? "One day at a glance. Select a person to see their entries." : "Your day at a glance. Change the date to see another day."} actions={<ExportMenu name={`timeline-${date}`} title={`Timeline ${date}`} rows={exportRows} />} />
+      <PageHead title="Timeline" intro={members.all ? `One day at a glance. Select a person to see their entries.${me!.role === "pm" ? " For other people you see time on your projects only." : ""}` : "Your day at a glance. Change the date to see another day."} actions={<ExportMenu name={`timeline-${date}`} title={`Timeline ${date}`} rows={exportRows} />} />
       <div className="toolbar">{members.filter}{work.filters}<DateNav date={date} onChange={setDate} /></div>
 
       <section className="panel">

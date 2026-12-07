@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, X } from "lucide-react";
-import { TODAY, addDays, addMonths, dateOf, daysBetween, monthDays, users } from "../lib/data";
-import { seesEveryone, useStore, type Entry } from "../lib/store";
+import { TODAY, addDays, addMonths, dateOf, daysBetween, monthDays } from "../lib/data";
+import { seesOthers, useStore, visiblePeople, type Entry } from "../lib/store";
 
 export interface Option { value: string; label: string }
 
@@ -45,11 +45,12 @@ export function FilterMenu({ label, options, selected, onChange }: { label: stri
 
 // Which people the signed-in user may look at, narrowed by the Members filter.
 export function useMembers() {
-  const { me } = useStore();
+  const { me, projects } = useStore();
   const [selected, setSelected] = useState<string[]>([]);
-  const all = seesEveryone(me!);
-  const ids = !all ? [me!.id] : selected.length ? users.filter((u) => selected.includes(u.id)).map((u) => u.id) : users.map((u) => u.id);
-  const filter = all ? <FilterMenu label="Members" options={users.map((u) => ({ value: u.id, label: u.name }))} selected={selected} onChange={setSelected} /> : null;
+  const all = seesOthers(me!);
+  const people = all ? visiblePeople(me!, projects) : [me!];
+  const ids = (selected.length ? people.filter((u) => selected.includes(u.id)) : people).map((u) => u.id);
+  const filter = all ? <FilterMenu label="Members" options={people.map((u) => ({ value: u.id, label: u.name }))} selected={selected} onChange={setSelected} /> : null;
   return { all, ids, filter, selected, setSelected };
 }
 

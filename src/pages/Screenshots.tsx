@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Settings2, Trash2 } from "lucide-react";
 import { TODAY, addDays, clock, hm, isWeekend, pad, shotsFor, userOf, type Shot } from "../lib/data";
-import { canDeleteShots, useStore } from "../lib/store";
+import { canDeleteShots, managesSettings, seesWork, useStore } from "../lib/store";
 import { DateNav, Modal, PageHead, taskName } from "../components/ui";
 import { useMembers, useWorkFilters } from "../components/filters";
 import { ScreenThumb } from "../components/ScreenThumb";
@@ -12,7 +12,7 @@ const lastWorkday = () => { let d = TODAY; while (isWeekend(d)) d = addDays(d, -
 const PAGE = 5; // people per page, so a full team does not load hundreds of images at once
 
 export function Screenshots() {
-  const { me, rules, projects, entries, deletedShots, deleteShot, toast } = useStore();
+  const { me, rules, projects, visibleEntries: entries, deletedShots, deleteShot, toast } = useStore();
   const mayDelete = canDeleteShots(me!);
   const members = useMembers();
   const work = useWorkFilters();
@@ -20,8 +20,9 @@ export function Screenshots() {
   const [page, setPage] = useState(0);
   const [open, setOpen] = useState<{ userId: string; i: number } | null>(null);
 
-  const shotsOf = (id: string): Shot[] => shotsFor(id, date, rules, projects).filter((s) => work.matches(s) && !deletedShots[s.id]);
-  const deletedCount = members.ids.reduce((a, id) => a + shotsFor(id, date, rules, projects).filter((s) => deletedShots[s.id]).length, 0);
+  const allowed = (id: string) => shotsFor(id, date, rules, projects).filter((s) => seesWork(me!, id, s.projectId, projects));
+  const shotsOf = (id: string): Shot[] => allowed(id).filter((s) => work.matches(s) && !deletedShots[s.id]);
+  const deletedCount = members.ids.reduce((a, id) => a + allowed(id).filter((s) => deletedShots[s.id]).length, 0);
   const remove = (s: Shot) => {
     if (!window.confirm(`Delete the ${clock(s.minute)} screenshot? This cannot be undone. The tracked time stays.`)) return;
     deleteShot(s.id);
@@ -39,7 +40,7 @@ export function Screenshots() {
   return (
     <main className="page">
       <PageHead title="Screenshots" intro={`One every ${rules.intervalMin} min while the timer runs. ${rules.blur ? "Blurred by default." : "Not blurred by default."} Manual time has no screenshots.`}
-        actions={members.all ? <Link className="btn" to="/settings"><Settings2 /> Settings</Link> : undefined} />
+        actions={managesSettings(me!) ? <Link className="btn" to="/settings"><Settings2 /> Settings</Link> : undefined} />
       <div className="toolbar">{members.filter}{work.filters}<DateNav date={date} onChange={(d) => { setDate(d); setPage(0); }} /></div>
       <div className="totals">
         <div><span className="eyebrow">Worked</span><b>{hm(sum(["tracked", "manual"]))}</b></div>

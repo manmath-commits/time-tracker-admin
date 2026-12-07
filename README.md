@@ -14,21 +14,26 @@ people, roles and projects come from the platform.
 | | Employee | Project Manager | Human Resources | Company Admin |
 |---|---|---|---|---|
 | Own requests, hours, timeline, attendance, screenshots | Yes | Yes | Yes | Yes |
-| See everyone's records | | | Yes | Yes |
-| Approve / reject manual time (never their own) | | | Yes | Yes |
+| See other people's records | | Their projects | Everyone | Everyone |
+| Approve / reject manual time (never their own) | | Their projects | Yes | Yes |
+| Select all and clear rejected requests | | Their projects | Yes | Yes |
 | Attendance rules and tracker settings | | | Yes | Yes |
 | Delete screenshots | | | Yes | Yes |
 | Delete approved time requests | | | Yes | Yes |
-| Assign tasks | | Yes | | Yes |
+| Add tasks and assign FMS, projects or tasks | | Yes | Yes | Yes |
 | Per-project screenshot blur | | | | Yes |
 
-Nobody creates or edits projects here; they come from the platform.
+Nobody creates or edits projects or FMS here; they come from the platform. A Project Manager's projects are those whose
+team they are on. For other people they see time, requests and screenshots on those projects only; attendance shows the
+whole day.
 
 These checks run in the browser only. The server must enforce them again.
 
 ## Rules assumed
 - A request can be edited or withdrawn only while pending; a decision is final. Editing is done here, not on the desktop app.
-- Every company has a default project named after it. Time is tracked against assigned tasks only.
+- The company folder holds the FMS (no project management): time is tracked on the FMS itself. Elsewhere it is Project, then Task.
+- Every project starts with four tasks (Requirement, Design, Development, Testing); more can be added.
+- A person is given a whole project (including tasks added later) or selected tasks only.
 - Tracker settings: idle limit 1 to 60 minutes (default 5); screenshot every 1, 5, 10, 15 or 30 minutes (default 10); blur off; working hours 09:00 to 18:00.
 - Attendance skips Saturday and Sunday only for roles that do not work weekends.
 - Screenshots are never deleted automatically.
@@ -36,9 +41,9 @@ These checks run in the browser only. The server must enforce them again.
 - Human Resources and Company Admin can delete screenshots. The tracked time stays.
 - Human Resources and Company Admin can delete an approved time request. That time stops counting and the slot becomes free.
 - Exports: Excel, CSV and PDF.
-- Requests go back at most 7 days (setting: 1 to 30) and cannot overlap tracked or requested time.
+- Requests can be for any past date. They cannot be in the future or overlap tracked or requested time.
 - Pending time never counts. Approved time counts in hours and attendance.
 - Attendance: full day from 8h, early leave from 6.5h, half day from 4h (editable).
 
 ## Filters
-Members (HR and Admin only), Projects, Tasks, Method (tracker or manual), Status and date range, depending on the page. Your role decides whose records are visible; filters only narrow them.
+Members (Project Manager, HR and Admin), Projects, Tasks, Method (tracker or manual), Status and date range, depending on the page. Your role decides whose records are visible; filters only narrow them.

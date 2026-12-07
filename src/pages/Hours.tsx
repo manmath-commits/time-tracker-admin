@@ -6,7 +6,7 @@ import { ExportMenu } from "../components/export";
 import { DateRange, preset, rangeDays, useMembers, useWorkFilters } from "../components/filters";
 
 export function Hours() {
-  const { entries } = useStore();
+  const { me, visibleEntries: entries } = useStore();
   const members = useMembers();
   const work = useWorkFilters(true);
   const [range, setRange] = useState(() => preset("This month"));
@@ -25,7 +25,7 @@ export function Hours() {
 
   return (
     <main className="page">
-      <PageHead title="Tracked hours" intro="Hours per calendar day and the total for the period. Approved manual time is included; pending time is not."
+      <PageHead title="Tracked hours" intro={`Hours per calendar day and the total for the period. Approved manual time is included; pending time is not.${me!.role === "pm" ? " For other people you see time on your projects only." : ""}`}
         actions={<ExportMenu name={`tracked-hours-${range.from}-to-${range.to}`} title={`Tracked hours ${range.from} to ${range.to}`} rows={exportRows} />} />
       <div className="toolbar">
         {members.filter}

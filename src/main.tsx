@@ -41,10 +41,10 @@ function Login() {
 }
 
 function Shell() {
-  const { me, signIn, signOut, requests } = useStore();
+  const { me, signIn, signOut, requests, projects } = useStore();
   const nav = useNavigate();
   if (!me) return <Login />;
-  const waiting = requests.filter((r) => canApprove(me, r)).length;
+  const waiting = requests.filter((r) => canApprove(me, r, projects)).length;
   const link = ({ isActive }: { isActive: boolean }) => `nav-item${isActive ? " active" : ""}`;
   return (
     <div className="app">

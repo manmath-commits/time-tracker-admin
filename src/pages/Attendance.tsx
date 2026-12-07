@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Settings2 } from "lucide-react";
 import { TODAY, clock, fmtDate, hm, userOf } from "../lib/data";
-import { DAY_LABEL, useStore, type DayStatus } from "../lib/store";
+import { DAY_LABEL, managesSettings, useStore, type DayStatus } from "../lib/store";
 import { Field, Modal, PageHead, Person } from "../components/ui";
 import { ExportMenu } from "../components/export";
 import { DateRange, FilterMenu, preset, rangeDays, useMembers } from "../components/filters";
@@ -32,7 +32,7 @@ function RulesModal({ onClose }: { onClose: () => void }) {
 const STATUSES: DayStatus[] = ["full", "early", "half", "short", "absent", "progress", "weekend"];
 
 export function Attendance() {
-  const { entries, totalMin, dayStatus, rules } = useStore();
+  const { me, entries, totalMin, dayStatus, rules } = useStore();
   const members = useMembers();
   // people who see everyone start on today; everyone else starts on their month
   const [range, setRange] = useState(() => preset(members.all ? "Today" : "This month"));
@@ -57,7 +57,7 @@ export function Attendance() {
       <PageHead title="Attendance" intro={`Start, end and total worked time. Full day from ${rules.fullH}h, early leave from ${rules.earlyH}h, half day from ${rules.halfH}h. Weekends are skipped according to each person's platform role.`}
         actions={<>
           <ExportMenu name={`attendance-${range.from}-to-${range.to}`} title={`Attendance ${range.from} to ${range.to}`} rows={() => [["Member", "Date", "Start", "End", "Total", "Status"], ...rows.map((r) => [userOf(r.id).name, r.date, r.start, r.end, r.total, DAY_LABEL[r.status]])]} />
-          {members.all && <button className="btn" onClick={() => setSettings(true)}><Settings2 /> Rules</button>}
+          {managesSettings(me!) && <button className="btn" onClick={() => setSettings(true)}><Settings2 /> Rules</button>}
         </>} />
       <div className="toolbar">
         {members.filter}
