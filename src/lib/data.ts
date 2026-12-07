@@ -5,7 +5,7 @@ export const ROLE_LABEL: Record<Role, string> = { employee: "Employee", pm: "Pro
 
 export interface User { id: string; name: string; title: string; initials: string; role: Role; worksWeekends?: boolean }
 export interface Task { id: string; name: string; assignees: string[] }
-export interface Project { id: string; name: string; color: string; isCompany?: boolean; team?: string[]; members: string[]; blur: "default" | "on" | "off"; tasks: Task[] }
+export interface Project { id: string; name: string; color: string; isCompany?: boolean; team?: string[]; blur: "default" | "on" | "off"; tasks: Task[] }
 export interface Session { start: number; end: number; projectId: string; taskId: string }
 export type ReqStatus = "pending" | "approved" | "rejected";
 export interface TimeRequest {
@@ -32,29 +32,25 @@ export const userOf = (id: string) => users.find((u) => u.id === id)!;
 
 export const PROJECT_COLORS = ["#3B3B42", "#2F5D8A", "#1F8A7E", "#85509A", "#C98F10", "#6F8A2E"];
 
-// The company folder holds the FMS (flows with no project management): time is tracked on the FMS itself.
+// The company folder is for work outside any project. It starts empty and tasks are added to it as needed.
 // Every new project starts with these tasks; more can be added.
 export const DEFAULT_TASKS = ["Requirement", "Design", "Development", "Testing"];
 const projectTasks = (n: number, assignees: string[][], extra: [string, string[]][] = []): Task[] => [
   ...DEFAULT_TASKS.map((name, i) => ({ id: `t${n}${i + 1}`, name, assignees: assignees[i] ?? [] })),
   ...extra.map(([name, who], i) => ({ id: `t${n}${DEFAULT_TASKS.length + i + 1}`, name, assignees: who })),
 ];
-// A person can track a task if they hold the whole project or that task was given to them.
-export const canTrack = (p: Project, t: Task, userId: string) => p.members.includes(userId) || t.assignees.includes(userId);
+export const canTrack = (t: Task, userId: string) => t.assignees.includes(userId);
 
 export const initialProjects: Project[] = [
-  { id: "pr0", name: "Tech Exactly", color: PROJECT_COLORS[0], isCompany: true, blur: "default", members: [], tasks: [
-    { id: "f1", name: "Leave FMS", assignees: users.map((u) => u.id) },
-    { id: "f2", name: "Help Slip", assignees: ["u1", "u3", "u5", "u6"] },
-    { id: "f3", name: "Technical Help Ticket", assignees: ["u1", "u7", "u8"] } ] },
-  { id: "pr1", name: "Client Portal", color: PROJECT_COLORS[1], team: ["u1", "u2", "u5", "u7"], blur: "default", members: ["u1", "u2"],
-    tasks: projectTasks(1, [[], ["u5"], [], ["u7"]], [["Client demo support", []]]) },
-  { id: "pr2", name: "Mobile App", color: PROJECT_COLORS[2], team: ["u1", "u2", "u7", "u8"], blur: "default", members: ["u8"],
-    tasks: projectTasks(2, [["u2"], [], ["u1", "u2"], ["u1", "u7"]]) },
-  { id: "pr3", name: "Client Dashboards", color: PROJECT_COLORS[3], team: ["u6", "u8"], blur: "on", members: ["u6"],
-    tasks: projectTasks(3, [["u4"], [], ["u8"], []]) },
-  { id: "pr4", name: "Brand Refresh", color: PROJECT_COLORS[4], team: ["u5"], blur: "default", members: ["u5"],
-    tasks: projectTasks(4, [["u3"]]) },
+  { id: "pr0", name: "Tech Exactly", color: PROJECT_COLORS[0], isCompany: true, blur: "default", tasks: [] },
+  { id: "pr1", name: "Client Portal", color: PROJECT_COLORS[1], team: ["u1", "u2", "u5", "u7"], blur: "default",
+    tasks: projectTasks(1, [["u1", "u2"], ["u1", "u2", "u5"], ["u1", "u2"], ["u1", "u2", "u7"]], [["Client demo support", ["u1", "u2"]]]) },
+  { id: "pr2", name: "Mobile App", color: PROJECT_COLORS[2], team: ["u1", "u2", "u7", "u8"], blur: "default",
+    tasks: projectTasks(2, [["u8", "u2"], ["u8"], ["u8", "u1", "u2"], ["u8", "u1", "u7"]]) },
+  { id: "pr3", name: "Client Dashboards", color: PROJECT_COLORS[3], team: ["u6", "u8"], blur: "on",
+    tasks: projectTasks(3, [["u6", "u4"], ["u6"], ["u6", "u8"], ["u6"]]) },
+  { id: "pr4", name: "Brand Refresh", color: PROJECT_COLORS[4], team: ["u5"], blur: "default",
+    tasks: projectTasks(4, [["u5", "u3"], ["u5"], ["u5"], ["u5"]]) },
 ];
 
 // ---------- dates ----------
@@ -93,12 +89,12 @@ export function sessionsFor(userId: string, date: string): Session[] {
   if (age >= 0 && age <= 100 && !isOffDay(userId, date)) {
     const kind = r();
     const target = kind < 0.04 ? 0 : kind < 0.1 ? 270 : kind < 0.18 ? 410 : 485 + Math.floor(r() * 50);
-    const mine = initialProjects.flatMap((p) => p.tasks.filter((t) => canTrack(p, t, userId)).map((t) => ({ p: p.id, t: t.id, main: !p.isCompany })));
+    const mine = initialProjects.flatMap((p) => p.tasks.filter((t) => canTrack(t, userId)).map((t) => ({ p: p.id, t: t.id, main: !p.isCompany })));
     const pool = mine.filter((x) => x.main).length ? mine.filter((x) => x.main) : mine;
     let t = 9 * 60 + 20 + Math.floor(r() * 90);
     let done = 0;
     const limit = age === 0 ? NOW_MIN - 4 : 21 * 60;
-    while (done < target && t < limit - 10) {
+    while (mine.length && done < target && t < limit - 10) {
       const pick = r() < 0.12 ? mine[Math.floor(r() * mine.length)] : pool[Math.floor(r() * pool.length)];
       const len = Math.min(45 + Math.floor(r() * 90), target - done, limit - t);
       if (len < 5) break;

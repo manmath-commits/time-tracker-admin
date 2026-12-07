@@ -13,7 +13,7 @@ export const seesWork = (u: User, userId: string, projectId: string, projects: P
 export function visiblePeople(u: User, projects: Project[]) {
   if (seesEveryone(u)) return users;
   const mine = projects.filter((p) => managedIds(u, projects).includes(p.id));
-  const ids = new Set([u.id, ...mine.flatMap((p) => [...(p.team ?? []), ...p.members, ...p.tasks.flatMap((t) => t.assignees)])]);
+  const ids = new Set([u.id, ...mine.flatMap((p) => [...(p.team ?? []), ...p.tasks.flatMap((t) => t.assignees)])]);
   return users.filter((x) => ids.has(x.id));
 }
 const decidesFor = (u: User, r: TimeRequest, projects: Project[]) => seesEveryone(u) || managedIds(u, projects).includes(r.projectId);
@@ -47,10 +47,9 @@ interface Store {
   rules: Rules;
   setRules: (r: Partial<Rules>) => void;
   projects: Project[];
-  addTask: (projectId: string, name: string) => void;
-  renameTask: (projectId: string, taskId: string, name: string) => void;
-  setAssignees: (projectId: string, taskId: string, assignees: string[]) => void;
-  setAccess: (projectId: string, userId: string, whole: boolean, taskIds: string[]) => void;
+  addTask: (projectId: string, name: string, assignees: string[]) => void;
+  updateTask: (projectId: string, taskId: string, name: string, assignees: string[]) => void;
+  assignAll: (projectId: string, add: string[], remove: string[]) => void;
   visibleEntries: (userId: string, date: string) => Entry[];
   setBlur: (projectId: string, blur: Project["blur"]) => void;
   entries: (userId: string, date: string) => Entry[];
@@ -76,18 +75,18 @@ function keep(key: string, value: unknown) {
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [meId, setMeId] = useState<string>(() => load("ap-me", () => ""));
-  const [requests, setRequests] = useState<TimeRequest[]>(() => load("ap-requests-v3", seedRequests));
+  const [requests, setRequests] = useState<TimeRequest[]>(() => load("ap-requests-v4", seedRequests));
   const [rules, setRulesS] = useState<Rules>(() => ({ ...DEFAULT_RULES, ...load<Partial<Rules>>("ap-rules", () => ({})) }));
-  const [projects, setProjects] = useState<Project[]>(() => load("ap-projects-v2", () => initialProjects));
+  const [projects, setProjects] = useState<Project[]>(() => load("ap-projects-v3", () => initialProjects));
   const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
   const n = useRef(0);
   const [deletedShots, setDeletedShots] = useState<Record<string, string>>(() => load("ap-deleted-shots", () => ({}))); // shot id -> who deleted it
   useEffect(() => keep("ap-deleted-shots", deletedShots), [deletedShots]);
 
   useEffect(() => keep("ap-me", meId), [meId]);
-  useEffect(() => keep("ap-requests-v3", requests), [requests]);
+  useEffect(() => keep("ap-requests-v4", requests), [requests]);
   useEffect(() => keep("ap-rules", rules), [rules]);
-  useEffect(() => keep("ap-projects-v2", projects), [projects]);
+  useEffect(() => keep("ap-projects-v3", projects), [projects]);
 
   const toast = useCallback((text: string) => {
     const id = ++n.current;
@@ -153,14 +152,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       rules,
       setRules: (r) => setRulesS((p) => ({ ...p, ...r })),
       projects,
-      addTask: (projectId, name) => setProjects((ps) => ps.map((p) => (p.id === projectId ? { ...p, tasks: [...p.tasks, { id: `t${Date.now()}`, name, assignees: [] }] } : p))),
-      renameTask: (projectId, taskId, name) => setProjects((ps) => ps.map((p) => (p.id === projectId ? { ...p, tasks: p.tasks.map((t) => (t.id === taskId ? { ...t, name } : t)) } : p))),
-      setAssignees: (projectId, taskId, assignees) => setProjects((ps) => ps.map((p) => (p.id === projectId ? { ...p, tasks: p.tasks.map((t) => (t.id === taskId ? { ...t, assignees } : t)) } : p))),
-      // the whole project (new tasks included), or only the ticked tasks
-      setAccess: (projectId, userId, whole, taskIds) => setProjects((ps) => ps.map((p) => (p.id !== projectId ? p : {
+      addTask: (projectId, name, assignees) => setProjects((ps) => ps.map((p) => (p.id === projectId ? { ...p, tasks: [...p.tasks, { id: `t${Date.now()}`, name, assignees }] } : p))),
+      updateTask: (projectId, taskId, name, assignees) => setProjects((ps) => ps.map((p) => (p.id === projectId ? { ...p, tasks: p.tasks.map((t) => (t.id === taskId ? { ...t, name, assignees } : t)) } : p))),
+      // adds or removes people on every task of one project; anyone in neither list keeps their tasks
+      assignAll: (projectId, add, remove) => setProjects((ps) => ps.map((p) => (p.id !== projectId ? p : {
         ...p,
-        members: whole ? [...p.members.filter((x) => x !== userId), userId] : p.members.filter((x) => x !== userId),
-        tasks: p.tasks.map((t) => ({ ...t, assignees: !whole && taskIds.includes(t.id) ? [...t.assignees.filter((x) => x !== userId), userId] : t.assignees.filter((x) => x !== userId) })),
+        tasks: p.tasks.map((t) => ({ ...t, assignees: [...t.assignees.filter((x) => !add.includes(x) && !remove.includes(x)), ...add] })),
       }))),
       setBlur: (projectId, blur) => setProjects((ps) => ps.map((p) => (p.id === projectId ? { ...p, blur } : p))),
       deletedShots,

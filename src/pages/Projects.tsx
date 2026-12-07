@@ -1,152 +1,140 @@
 import { useState } from "react";
-import { Pencil, Plus, UserPlus } from "lucide-react";
+import { Pencil, Plus, Users } from "lucide-react";
 import { userOf, users, type Project, type Task } from "../lib/data";
 import { useStore } from "../lib/store";
-import { Chip, Field, Modal, PageHead, Seg } from "../components/ui";
+import { Chip, Field, Modal, PageHead } from "../components/ui";
 
-const Avatars = ({ ids }: { ids: string[] }) => (ids.length === 0 ? <span className="small muted">Nobody yet</span> : (
-  <span className="avatars" style={{ justifyContent: "flex-end" }}>{ids.map((id) => <span key={id} className="avatar sm" title={userOf(id).name}>{userOf(id).initials}</span>)}</span>
-));
+const everyone = users.map((u) => u.id);
 
-function Check({ on, label, note, onChange }: { on: boolean; label: string; note?: string; onChange: (v: boolean) => void }) {
+function Assigned({ ids }: { ids: string[] }) {
+  if (ids.length === 0) return <span className="small muted">Nobody yet</span>;
+  if (ids.length === users.length) return <span className="small">Everyone</span>;
+  return <span className="avatars" style={{ justifyContent: "flex-end" }}>{ids.map((id) => <span key={id} className="avatar sm" title={userOf(id).name}>{userOf(id).initials}</span>)}</span>;
+}
+
+// "some" shows a dash: the person is on some of the project's tasks only.
+type Tick = "all" | "some" | "none";
+function Check({ state, label, note, onChange }: { state: Tick; label: string; note?: string; onChange: (on: boolean) => void }) {
   return (
-    <label className={`check${on ? " on" : ""}`}>
-      <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} />{label}{note && <span className="small muted"> · {note}</span>}
+    <label className={`check${state === "all" ? " on" : ""}`}>
+      <input type="checkbox" checked={state === "all"} ref={(el) => { if (el) el.indeterminate = state === "some"; }} onChange={(e) => onChange(e.target.checked)} />
+      {label}{note && <span className="small muted"> · {note}</span>}
     </label>
   );
 }
 
-// An FMS has no tasks, so people are assigned to the FMS itself.
-function FmsModal({ company, fms, onClose }: { company: Project; fms: Task; onClose: () => void }) {
-  const { setAssignees, toast } = useStore();
-  const [who, setWho] = useState(fms.assignees);
+function People({ states, onChange }: { states: Record<string, Tick>; onChange: (next: Record<string, Tick>) => void }) {
+  const count = everyone.filter((id) => states[id] === "all").length;
+  const all: Tick = count === users.length ? "all" : everyone.every((id) => states[id] === "none") ? "none" : "some";
   return (
-    <Modal title={`Assign · ${fms.name}`} onClose={onClose}>
-      <div className="checks">
-        {users.map((u) => <Check key={u.id} on={who.includes(u.id)} label={u.name} onChange={(v) => setWho((w) => (v ? [...w, u.id] : w.filter((x) => x !== u.id)))} />)}
+    <>
+      <div className="checkall">
+        <Check state={all} label="Select all" onChange={(on) => onChange(Object.fromEntries(everyone.map((id) => [id, on ? "all" : "none"])))} />
+        <span className="small muted">{count} of {users.length} selected</span>
       </div>
-      <button className="btn btn--red btn--block" onClick={() => { setAssignees(company.id, fms.id, who); toast("Assignment saved"); onClose(); }}>Save</button>
-    </Modal>
+      <div className="checks">
+        {users.map((u) => <Check key={u.id} state={states[u.id]} label={u.name} note={states[u.id] === "some" ? "some tasks" : undefined} onChange={(on) => onChange({ ...states, [u.id]: on ? "all" : "none" })} />)}
+      </div>
+    </>
   );
 }
 
-// One person at a time: the whole project, or selected tasks only.
-function AssignModal({ project, onClose }: { project: Project; onClose: () => void }) {
-  const { setAccess, toast } = useStore();
-  const team = project.team ?? [];
-  const people = [...users].sort((a, b) => Number(team.includes(b.id)) - Number(team.includes(a.id)));
-  const tasksOf = (id: string) => project.tasks.filter((t) => t.assignees.includes(id)).map((t) => t.id);
-  const [userId, setUserId] = useState(people[0].id);
-  const [mode, setMode] = useState<"whole" | "some">(project.members.includes(people[0].id) ? "whole" : "some");
-  const [picked, setPicked] = useState(tasksOf(people[0].id));
-  const choose = (id: string) => { setUserId(id); setMode(project.members.includes(id) ? "whole" : "some"); setPicked(tasksOf(id)); };
-  return (
-    <Modal title={`Assign · ${project.name}`} onClose={onClose}>
-      <Field label="Person">
-        <select className="select" value={userId} onChange={(e) => choose(e.target.value)}>
-          {people.map((u) => <option key={u.id} value={u.id}>{u.name}{team.includes(u.id) ? " (team)" : ""}</option>)}
-        </select>
-      </Field>
-      <Seg value={mode} onChange={setMode} options={[["whole", "Whole project"], ["some", "Selected tasks"]]} />
-      {mode === "whole" ? <p className="small muted">Sees every task in this project, including tasks added later.</p> : (
-        <>
-          <div className="checks">
-            {project.tasks.map((t) => <Check key={t.id} on={picked.includes(t.id)} label={t.name} onChange={(v) => setPicked((p) => (v ? [...p, t.id] : p.filter((x) => x !== t.id)))} />)}
-          </div>
-          <p className="small muted">Sees only the ticked tasks. Untick all to remove this person from the project.</p>
-        </>
-      )}
-      <button className="btn btn--red btn--block" onClick={() => { setAccess(project.id, userId, mode === "whole", picked); toast(`Saved for ${userOf(userId).name}`); onClose(); }}>Save</button>
-    </Modal>
-  );
-}
-
+// Add a task, or edit one: its name and who can track it. A new task starts with everyone selected.
 function TaskModal({ project, task, onClose }: { project: Project; task?: Task; onClose: () => void }) {
-  const { addTask, renameTask, toast } = useStore();
+  const { addTask, updateTask, toast } = useStore();
   const [name, setName] = useState(task?.name ?? "");
+  const [states, setStates] = useState<Record<string, Tick>>(() => Object.fromEntries(everyone.map((id) => [id, !task || task.assignees.includes(id) ? "all" : "none"])));
   const taken = project.tasks.some((t) => t.id !== task?.id && t.name.toLowerCase() === name.trim().toLowerCase());
   return (
-    <Modal title={`${task ? "Rename task" : "Add task"} · ${project.name}`} onClose={onClose}>
+    <Modal title={`${task ? "Edit task" : "Add task"} · ${project.name}`} onClose={onClose}>
       <form style={{ display: "grid", gap: 14 }} onSubmit={(e) => {
         e.preventDefault();
         if (!name.trim() || taken) return;
-        if (task) renameTask(project.id, task.id, name.trim()); else addTask(project.id, name.trim());
-        toast(task ? "Task renamed" : "Task added");
+        const who = everyone.filter((id) => states[id] === "all");
+        if (task) updateTask(project.id, task.id, name.trim(), who); else addTask(project.id, name.trim(), who);
+        toast(task ? "Task updated" : "Task added");
         onClose();
       }}>
         <Field label="Task name"><input className="input" autoFocus maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Help with client demo" /></Field>
-        {taken && <p className="error" role="alert">This project already has a task with that name.</p>}
-        <button className="btn btn--red btn--block" type="submit" disabled={!name.trim() || taken}>{task ? "Save name" : "Add task"}</button>
+        {taken && <p className="error" role="alert">There is already a task with that name here.</p>}
+        <People states={states} onChange={setStates} />
+        <button className="btn btn--red btn--block" type="submit" disabled={!name.trim() || taken}>{task ? "Save changes" : "Add task"}</button>
       </form>
     </Modal>
   );
 }
 
-type Open = { kind: "fms"; taskId: string } | { kind: "assign"; projectId: string } | { kind: "task"; projectId: string; taskId?: string };
+// People on every task of one project at once. A person left on "some tasks" is not changed.
+function ProjectModal({ project, onClose }: { project: Project; onClose: () => void }) {
+  const { assignAll, toast } = useStore();
+  const [states, setStates] = useState<Record<string, Tick>>(() => Object.fromEntries(everyone.map((id) => {
+    const on = project.tasks.filter((t) => t.assignees.includes(id)).length;
+    return [id, on === 0 ? "none" : on === project.tasks.length ? "all" : "some"];
+  })));
+  return (
+    <Modal title={`Update people · ${project.name}`} onClose={onClose}>
+      <p className="small muted">Ticked people get every task here; unticked people are removed from all of them.</p>
+      <People states={states} onChange={setStates} />
+      <button className="btn btn--red btn--block" onClick={() => {
+        assignAll(project.id, everyone.filter((id) => states[id] === "all"), everyone.filter((id) => states[id] === "none"));
+        toast(`Saved for all tasks in ${project.name}`);
+        onClose();
+      }}>Save</button>
+    </Modal>
+  );
+}
+
+type Open = { kind: "people"; projectId: string } | { kind: "task"; projectId: string; taskId?: string };
 
 export function Projects() {
   const { me, projects, setBlur } = useStore();
   const admin = me!.role === "admin";
   const [open, setOpen] = useState<Open | null>(null);
   const company = projects.find((p) => p.isCompany)!;
-  const target = open && open.kind !== "fms" ? projects.find((p) => p.id === open.projectId) : undefined;
-  const fms = open?.kind === "fms" ? company.tasks.find((t) => t.id === open.taskId) : undefined;
+  const target = open ? projects.find((p) => p.id === open.projectId) : undefined;
 
-  const blur = (p: Project) => admin && (
-    <select className="select" style={{ width: 200, height: 30 }} aria-label={`Screenshot blur for ${p.name}`} value={p.blur} onChange={(e) => setBlur(p.id, e.target.value as Project["blur"])}>
-      <option value="default">Blur: company default</option><option value="on">Blur: on</option><option value="off">Blur: off</option>
-    </select>
-  );
-
-  return (
-    <main className="page">
-      <PageHead title="Projects & Tasks" intro="FMS and projects come from the company platform. Time for an FMS is tracked on the FMS itself; project time is tracked on its tasks." />
-
-      <h2 className="section">{company.name} <span className="small muted">Company folder · FMS</span></h2>
-      <section className="panel">
-        <div className="panel__head"><span className="h2"><Chip p={company} /></span>{blur(company)}</div>
+  const panel = (p: Project) => (
+    <section key={p.id} className="panel proj">
+      <div className="panel__head">
+        <span className="h2"><Chip p={p} /></span>
+        <span className="actions" style={{ alignItems: "center" }}>
+          {admin && (
+            <select className="select" style={{ width: 200, height: 30 }} aria-label={`Screenshot blur for ${p.name}`} value={p.blur} onChange={(e) => setBlur(p.id, e.target.value as Project["blur"])}>
+              <option value="default">Blur: company default</option><option value="on">Blur: on</option><option value="off">Blur: off</option>
+            </select>
+          )}
+          <button className="btn btn--sm" onClick={() => setOpen({ kind: "task", projectId: p.id })}><Plus /> Add task</button>
+          {p.tasks.length > 0 && <button className="btn btn--sm" onClick={() => setOpen({ kind: "people", projectId: p.id })}><Users /> Update people</button>}
+        </span>
+      </div>
+      {p.tasks.length === 0 ? <p className="small muted empty-row">No tasks yet. Use Add task to create the first one.</p> : (
         <table>
+          <thead><tr><th>Task</th><th style={{ textAlign: "right" }}>Assigned to</th><th /></tr></thead>
           <tbody>
-            {company.tasks.map((t) => (
+            {p.tasks.map((t) => (
               <tr key={t.id}>
                 <td>{t.name}</td>
-                <td style={{ textAlign: "right" }}><Avatars ids={t.assignees} /></td>
-                <td style={{ width: 110, textAlign: "right" }}><button className="btn btn--sm btn--ghost" aria-label={`Assign ${t.name}`} onClick={() => setOpen({ kind: "fms", taskId: t.id })}><UserPlus /> Assign</button></td>
+                <td style={{ textAlign: "right" }}><Assigned ids={t.assignees} /></td>
+                <td style={{ width: 110, textAlign: "right" }}><button className="btn btn--sm btn--ghost" aria-label={`Edit ${t.name}`} onClick={() => setOpen({ kind: "task", projectId: p.id, taskId: t.id })}><Pencil /> Edit</button></td>
               </tr>
             ))}
           </tbody>
         </table>
-      </section>
+      )}
+    </section>
+  );
+
+  return (
+    <main className="page">
+      <PageHead title="Projects & Tasks" intro="Add a task, choose who can track it, and change that at any time. Projects come from the company platform." />
+
+      <h2 className="section">{company.name} <span className="small muted">Company folder</span></h2>
+      {panel(company)}
 
       <h2 className="section">Projects <span className="small muted">Each starts with four default tasks</span></h2>
-      {projects.filter((p) => !p.isCompany).map((p) => (
-        <section key={p.id} className="panel proj">
-          <div className="panel__head">
-            <span className="h2"><Chip p={p} /></span>
-            <span className="actions" style={{ alignItems: "center" }}>
-              {blur(p)}
-              <button className="btn btn--sm" onClick={() => setOpen({ kind: "task", projectId: p.id })}><Plus /> Add task</button>
-              <button className="btn btn--sm" onClick={() => setOpen({ kind: "assign", projectId: p.id })}><UserPlus /> Assign</button>
-            </span>
-          </div>
-          <div className="whole"><span className="small muted">Whole project</span><Avatars ids={p.members} /></div>
-          <table>
-            <thead><tr><th>Task</th><th style={{ textAlign: "right" }}>Given this task only</th><th /></tr></thead>
-            <tbody>
-              {p.tasks.map((t) => (
-                <tr key={t.id}>
-                  <td>{t.name}</td>
-                  <td style={{ textAlign: "right" }}>{t.assignees.length ? <Avatars ids={t.assignees} /> : <span className="small muted">—</span>}</td>
-                  <td style={{ width: 110, textAlign: "right" }}><button className="btn btn--sm btn--ghost" aria-label={`Rename ${t.name}`} onClick={() => setOpen({ kind: "task", projectId: p.id, taskId: t.id })}><Pencil /> Rename</button></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      ))}
+      {projects.filter((p) => !p.isCompany).map(panel)}
 
-      {fms && <FmsModal company={company} fms={fms} onClose={() => setOpen(null)} />}
-      {open?.kind === "assign" && target && <AssignModal project={target} onClose={() => setOpen(null)} />}
+      {open?.kind === "people" && target && <ProjectModal project={target} onClose={() => setOpen(null)} />}
       {open?.kind === "task" && target && <TaskModal project={target} task={target.tasks.find((t) => t.id === open.taskId)} onClose={() => setOpen(null)} />}
     </main>
   );

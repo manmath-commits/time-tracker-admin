@@ -9,7 +9,7 @@ import { useMembers, useWorkFilters } from "../components/filters";
 
 function RequestForm({ request, onClose }: { request: TimeRequest | null; onClose: () => void }) {
   const { me, projects, saveRequest, toast } = useStore();
-  const mine = projects.flatMap((p) => p.tasks.filter((t) => canTrack(p, t, me!.id)).map((t) => ({ p, t })));
+  const mine = projects.flatMap((p) => p.tasks.filter((t) => canTrack(t, me!.id)).map((t) => ({ p, t })));
   const [task, setTask] = useState(request?.taskId ?? mine[0]?.t.id ?? "");
   const [date, setDate] = useState(request?.date ?? TODAY);
   const [from, setFrom] = useState(request ? clock(request.start) : "");

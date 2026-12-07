@@ -20,10 +20,10 @@ people, roles and projects come from the platform.
 | Attendance rules and tracker settings | | | Yes | Yes |
 | Delete screenshots | | | Yes | Yes |
 | Delete approved time requests | | | Yes | Yes |
-| Add tasks and assign FMS, projects or tasks | | Yes | Yes | Yes |
+| Add tasks and assign people to them | | Yes | Yes | Yes |
 | Per-project screenshot blur | | | | Yes |
 
-Nobody creates or edits projects or FMS here; they come from the platform. A Project Manager's projects are those whose
+Nobody creates or edits projects here; they come from the platform. A Project Manager's projects are those whose
 team they are on. For other people they see time, requests and screenshots on those projects only; attendance shows the
 whole day.
 
@@ -31,9 +31,9 @@ These checks run in the browser only. The server must enforce them again.
 
 ## Rules assumed
 - A request can be edited or withdrawn only while pending; a decision is final. Editing is done here, not on the desktop app.
-- The company folder holds the FMS (no project management): time is tracked on the FMS itself. Elsewhere it is Project, then Task.
+- The company folder is for work outside any project. It starts empty; tasks are added to it as needed. Elsewhere it is Project, then Task.
 - Every project starts with four tasks (Requirement, Design, Development, Testing); more can be added.
-- A person is given a whole project (including tasks added later) or selected tasks only.
+- Each task has its own list of people. A new task starts with everyone selected. "Update people" changes every task of a project at once.
 - Tracker settings: idle limit 1 to 60 minutes (default 5); screenshot every 1, 5, 10, 15 or 30 minutes (default 10); blur off; working hours 09:00 to 18:00.
 - Attendance skips Saturday and Sunday only for roles that do not work weekends.
 - Screenshots are never deleted automatically.
