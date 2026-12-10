@@ -1,13 +1,14 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
-import { CalendarCheck, Camera, ClipboardList, Clock3, FolderKanban, Settings2, Waypoints } from "lucide-react";
+import { CalendarCheck, Camera, ClipboardList, Clock3, FolderKanban, PencilLine, Settings2, Waypoints } from "lucide-react";
 import { StoreProvider, canApprove, managesSettings, managesTasks, useStore } from "./lib/store";
 import { ROLE_LABEL, users } from "./lib/data";
 import { Toasts } from "./components/ui";
 import { Requests } from "./pages/Requests";
 import { Hours } from "./pages/Hours";
 import { Timeline } from "./pages/Timeline";
+import { TimeEditor } from "./pages/TimeEditor";
 import { Attendance } from "./pages/Attendance";
 import { Screenshots } from "./pages/Screenshots";
 import { Projects } from "./pages/Projects";
@@ -55,6 +56,7 @@ function Shell() {
             <NavLink to="/requests" className={link}><ClipboardList />Time requests{waiting > 0 && <span className="count">{waiting}</span>}</NavLink>
             <NavLink to="/hours" className={link}><Clock3 />Tracked hours</NavLink>
             <NavLink to="/timeline" className={link}><Waypoints />Timeline</NavLink>
+            <NavLink to="/time-editor" className={link}><PencilLine />Time editor</NavLink>
             <NavLink to="/attendance" className={link}><CalendarCheck />Attendance</NavLink>
             <NavLink to="/screenshots" className={link}><Camera />Screenshots</NavLink>
             {managesTasks(me) && <NavLink to="/projects" className={link}><FolderKanban />Projects &amp; Tasks</NavLink>}
@@ -74,6 +76,7 @@ function Shell() {
           <Route path="/requests" element={<Requests />} />
           <Route path="/hours" element={<Hours />} />
           <Route path="/timeline" element={<Timeline />} />
+          <Route path="/time-editor" element={<TimeEditor />} />
           <Route path="/attendance" element={<Attendance />} />
           <Route path="/screenshots" element={<Screenshots />} />
           <Route path="/projects" element={managesTasks(me) ? <Projects /> : <Navigate to="/requests" replace />} />

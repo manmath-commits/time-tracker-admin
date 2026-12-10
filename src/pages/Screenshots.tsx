@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Settings2, Trash2 } from "lucide-react";
-import { TODAY, addDays, clock, hm, isWeekend, pad, shotsFor, userOf, type Shot } from "../lib/data";
-import { canDeleteShots, managesSettings, seesWork, useStore } from "../lib/store";
+import { TODAY, addDays, clock, hm, isWeekend, pad, sessionsFor, shotsFor, userOf, type Shot } from "../lib/data";
+import { canDeleteShots, managesSettings, moveKey, seesWork, useStore } from "../lib/store";
 import { DateNav, Modal, PageHead, taskName } from "../components/ui";
 import { useMembers, useWorkFilters } from "../components/filters";
 import { ScreenThumb } from "../components/ScreenThumb";
@@ -12,7 +12,7 @@ const lastWorkday = () => { let d = TODAY; while (isWeekend(d)) d = addDays(d, -
 const PAGE = 5; // people per page, so a full team does not load hundreds of images at once
 
 export function Screenshots() {
-  const { me, rules, projects, visibleEntries: entries, deletedShots, deleteShot, toast } = useStore();
+  const { me, rules, projects, visibleEntries: entries, deletedShots, deleteShot, toast, moves, removed } = useStore();
   const mayDelete = canDeleteShots(me!);
   const members = useMembers();
   const work = useWorkFilters();
@@ -20,7 +20,15 @@ export function Screenshots() {
   const [page, setPage] = useState(0);
   const [open, setOpen] = useState<{ userId: string; i: number } | null>(null);
 
-  const allowed = (id: string) => shotsFor(id, date, rules, projects).filter((s) => seesWork(me!, id, s.projectId, projects));
+  // a screenshot follows its time block when the block was moved to another project or task
+  const moved = (id: string, s: Shot) => {
+    const block = sessionsFor(id, date).find((x) => s.minute >= x.start && s.minute < x.end);
+    const m = block && moves[moveKey(id, date, block.start)];
+    return m ? { projectId: m.projectId, taskId: m.taskId } : {};
+  };
+  // screenshots of a deleted time entry are not shown
+  const kept = (id: string, s: Shot) => !sessionsFor(id, date).some((x) => removed[moveKey(id, date, x.start)] && s.minute >= x.start && s.minute < x.end);
+  const allowed = (id: string) => shotsFor(id, date, rules, projects).filter((s) => kept(id, s)).map((s) => ({ ...s, ...moved(id, s) })).filter((s) => seesWork(me!, id, s.projectId, projects));
   const shotsOf = (id: string): Shot[] => allowed(id).filter((s) => work.matches(s) && !deletedShots[s.id]);
   const deletedCount = members.ids.reduce((a, id) => a + allowed(id).filter((s) => deletedShots[s.id]).length, 0);
   const remove = (s: Shot) => {

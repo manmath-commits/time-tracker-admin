@@ -25,6 +25,8 @@ export const canDeleteShots = (u: User) => seesEveryone(u);
 export const canDeleteRequest = (u: User, r: TimeRequest, projects: Project[]) =>
   (r.status === "approved" && seesEveryone(u)) || (r.status === "rejected" && r.userId !== u.id && decidesFor(u, r, projects));
 export const canEdit = (u: User, r: TimeRequest) => r.status === "pending" && r.userId === u.id;
+// HR, Admin and PMs can delete time entries, among the ones they can see
+export const canDeleteEntry = (u: User, userId: string, projectId: string, projects: Project[]) => seesOthers(u) && seesWork(u, userId, projectId, projects);
 export const managesSettings = (u: User) => seesEveryone(u);
 export const managesTasks = (u: User) => u.role === "pm" || u.role === "hr" || u.role === "admin";
 
@@ -51,6 +53,10 @@ interface Store {
   updateTask: (projectId: string, taskId: string, name: string, assignees: string[]) => void;
   assignAll: (projectId: string, add: string[], remove: string[]) => void;
   visibleEntries: (userId: string, date: string) => Entry[];
+  moveEntry: (userId: string, date: string, entry: Entry, projectId: string, taskId: string) => void;
+  moves: Moves;
+  deleteEntry: (userId: string, date: string, entry: Entry) => void;
+  removed: Record<string, string>;
   setBlur: (projectId: string, blur: Project["blur"]) => void;
   entries: (userId: string, date: string) => Entry[];
   totalMin: (userId: string, date: string) => number;
@@ -60,7 +66,10 @@ interface Store {
   toasts: { id: number; text: string }[];
   toast: (text: string) => void;
 }
-export interface Entry { id?: string; start: number; end: number; projectId: string; taskId: string; kind: "tracked" | "manual" | "pending" }
+export interface Entry { id?: string; start: number; end: number; projectId: string; taskId: string; kind: "tracked" | "manual" | "pending"; movedBy?: string }
+// A change of project or task made in the Time editor. The recorded times are never changed.
+export type Moves = Record<string, { projectId: string; taskId: string; by: string }>;
+export const moveKey = (userId: string, date: string, start: number) => `${userId}|${date}|${start}`;
 
 const Ctx = createContext<Store | null>(null);
 export const useStore = () => useContext(Ctx)!;
@@ -78,6 +87,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [requests, setRequests] = useState<TimeRequest[]>(() => load("ap-requests-v4", seedRequests));
   const [rules, setRulesS] = useState<Rules>(() => ({ ...DEFAULT_RULES, ...load<Partial<Rules>>("ap-rules", () => ({})) }));
   const [projects, setProjects] = useState<Project[]>(() => load("ap-projects-v3", () => initialProjects));
+  const [moves, setMoves] = useState<Moves>(() => load("ap-moves", () => ({})));
+  useEffect(() => keep("ap-moves", moves), [moves]);
+  const [removed, setRemoved] = useState<Record<string, string>>(() => load("ap-removed-entries", () => ({}))); // entry key -> who deleted it
+  useEffect(() => keep("ap-removed-entries", removed), [removed]);
   const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
   const n = useRef(0);
   const [deletedShots, setDeletedShots] = useState<Record<string, string>>(() => load("ap-deleted-shots", () => ({}))); // shot id -> who deleted it
@@ -103,16 +116,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const age = daysBetween(d.date, TODAY);
       if (age < 0 || (age === 0 && d.end > NOW_MIN)) return "You cannot add time in the future.";
       const hits = (a: number, b: number) => d.start < b && d.end > a;
-      if (sessionsFor(userId, d.date).some((s) => hits(s.start, s.end))) return "This overlaps time that was already tracked.";
+      if (sessionsFor(userId, d.date).some((s) => !removed[moveKey(userId, d.date, s.start)] && hits(s.start, s.end))) return "This overlaps time that was already tracked.";
       if (requests.some((r) => r.id !== ignoreId && r.userId === userId && r.date === d.date && r.status !== "rejected" && hits(r.start, r.end))) return "This overlaps another request.";
       if (!d.reason.trim()) return "Add a reason so it can be reviewed.";
       return null;
     };
 
     const entries: Store["entries"] = (userId, date) => [
-      ...sessionsFor(userId, date).map((s) => ({ ...s, kind: "tracked" as const })),
+      ...sessionsFor(userId, date).filter((s) => !removed[moveKey(userId, date, s.start)]).map((s) => {
+        const m = moves[moveKey(userId, date, s.start)];
+        return { ...s, ...(m && { projectId: m.projectId, taskId: m.taskId, movedBy: m.by }), kind: "tracked" as const };
+      }),
       ...requests.filter((r) => r.userId === userId && r.date === date && r.status !== "rejected")
-        .map((r) => ({ id: r.id, start: r.start, end: r.end, projectId: r.projectId, taskId: r.taskId, kind: r.status === "approved" ? ("manual" as const) : ("pending" as const) })),
+        .map((r) => ({ id: r.id, start: r.start, end: r.end, projectId: r.projectId, taskId: r.taskId, kind: r.status === "approved" ? ("manual" as const) : ("pending" as const), movedBy: moves[moveKey(userId, date, r.start)]?.by })),
     ].sort((a, b) => a.start - b.start);
 
     const visibleEntries: Store["visibleEntries"] = (userId, date) => (me ? entries(userId, date).filter((e) => seesWork(me, userId, e.projectId, projects)) : []);
@@ -134,6 +150,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       signIn: setMeId,
       signOut: () => setMeId(""),
       requests, validate, entries, visibleEntries, totalMin, dayStatus,
+      moves, removed,
+      deleteEntry: (userId, date, entry) => {
+        if (!me || entry.kind === "pending" || !canDeleteEntry(me, userId, entry.projectId, projects)) return;
+        // approved manual time is a request, so the request goes; tracked time is marked with who deleted it
+        if (entry.id) setRequests((rs) => rs.filter((r) => r.id !== entry.id));
+        else setRemoved((all) => ({ ...all, [moveKey(userId, date, entry.start)]: me.id }));
+      },
+      // people may change their own time; HR, Admin and PMs also the time of others that they can see
+      moveEntry: (userId, date, entry, projectId, taskId) => {
+        if (!me || entry.kind === "pending" || !seesWork(me, userId, entry.projectId, projects)) return;
+        setMoves((all) => ({ ...all, [moveKey(userId, date, entry.start)]: { projectId, taskId, by: me.id } }));
+        // approved manual time is a request of its own, so the request is updated too
+        if (entry.id) setRequests((rs) => rs.map((r) => (r.id === entry.id ? { ...r, projectId, taskId } : r)));
+      },
       saveRequest: (d, id) => {
         if (!me) return "Sign in first.";
         const existing = requests.find((r) => r.id === id);
@@ -164,7 +194,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       deleteShot: (id) => { if (me && canDeleteShots(me)) setDeletedShots((d) => ({ ...d, [id]: me.id })); },
       toasts, toast,
     };
-  }, [meId, requests, rules, projects, deletedShots, toasts, toast]);
+  }, [meId, requests, rules, projects, deletedShots, moves, removed, toasts, toast]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

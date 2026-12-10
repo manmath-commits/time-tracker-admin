@@ -20,6 +20,9 @@ people, roles and projects come from the platform.
 | Attendance rules and tracker settings | | | Yes | Yes |
 | Delete screenshots | | | Yes | Yes |
 | Delete approved time requests | | | Yes | Yes |
+| Change project or task of own time (Time editor) | Yes | Yes | Yes | Yes |
+| Change it for other people | | Their projects | Yes | Yes |
+| Delete time entries (Time editor) | | Own and their projects | Yes | Yes |
 | Add tasks and assign people to them | | Yes | Yes | Yes |
 | Per-project screenshot blur | | | | Yes |
 
@@ -40,6 +43,7 @@ These checks run in the browser only. The server must enforce them again.
 - Time added by HR is approved automatically.
 - Human Resources and Company Admin can delete screenshots. The tracked time stays.
 - Human Resources and Company Admin can delete an approved time request. That time stops counting and the slot becomes free.
+- Time editor: only the project and task can change, never the times, and only to tasks assigned to the person whose time it is. A deleted entry stops counting and its screenshots are hidden.
 - Exports: Excel, CSV and PDF.
 - Requests can be for any past date. They cannot be in the future or overlap tracked or requested time.
 - Pending time never counts. Approved time counts in hours and attendance.
