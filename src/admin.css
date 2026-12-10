@@ -113,3 +113,12 @@ a.btn { text-decoration: none; color: inherit; }
 
 /* Time editor: keep project and task names readable on narrow screens */
 td .select { min-width: 170px; }
+
+/* Time editor: read-only start and end times, and the day total under the list */
+td:has(> .timebox), td:has(> .timebox) ~ td.num { white-space: nowrap; }
+.timebox { display: inline-block; min-width: 68px; padding: 9px 10px; text-align: center; border: 1px solid var(--rule); background: var(--wash); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.totalbar { margin: 0; padding: 14px 18px; border-top: 1px solid var(--rule); }
+.totalbar b { margin-left: 6px; font-size: 17px; }
+
+/* Time editor: the User list sits beside the other filters instead of taking a line of its own */
+.toolbar .te-user { width: auto; max-width: 240px; height: 38px; padding-top: 0; padding-bottom: 0; }
