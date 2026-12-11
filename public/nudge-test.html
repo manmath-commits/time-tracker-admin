@@ -78,11 +78,17 @@
   <!-- 1. Connection -->
   <div class="card">
     <h2>1 · Connect Slack <span id="connBadge" class="badge b-grey">Not connected</span></h2>
-    <div class="warn">The token stays only in this open page (memory). It is not saved anywhere. Use this file on your own computer only and never upload it with a token typed in.</div>
+    <div class="warn">The token is never put in this page's code or sent anywhere except Slack. Tick "Remember" to keep it in <b>this browser on this computer only</b>; use that only on your own computer. Never commit a token to git.</div>
     <div class="row">
       <input id="token" type="password" placeholder="xoxb-... (Bot User OAuth Token)" style="flex:1;min-width:280px" autocomplete="off">
       <button class="primary" id="connectBtn">Connect</button>
       <button id="demoBtn">▶ Use Demo Slack (no connection)</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <label class="small" style="display:flex;gap:6px;align-items:center;cursor:pointer">
+        <input type="checkbox" id="remember"> Remember token in this browser
+      </label>
+      <button class="xs" id="forgetBtn" style="display:none">Forget saved token</button>
     </div>
     <p class="small" style="margin:10px 0 0">Bot scopes needed: <code>chat:write</code> <code>users:read</code> <code>users:read.email</code>. Create the app at api.slack.com/apps, install it, copy the token.</p>
     <p id="connMsg" class="small" style="margin:6px 0 0"></p>
@@ -362,6 +368,15 @@ function updatePreview() { $('preview').innerHTML = render(dialogMessage()); }
 function closeDialog() { $('overlay').classList.remove('open'); dlg = null; }
 
 // ------------------------------------------------------------------ events
+// Remember token: kept only in this browser's local storage (never in the page or the repo).
+const TOKEN_KEY = 'te-nudge-test-bench:slack-token';
+function savedToken() { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch { return ''; } }
+function saveToken(value) { try { value ? localStorage.setItem(TOKEN_KEY, value) : localStorage.removeItem(TOKEN_KEY); } catch {} }
+function refreshForget() { $('forgetBtn').style.display = savedToken() ? '' : 'none'; }
+$('forgetBtn').onclick = () => { saveToken(''); $('remember').checked = false; refreshForget(); toast('Saved token removed from this browser.', true); };
+if (savedToken()) { $('token').value = savedToken(); $('remember').checked = true; }
+refreshForget();
+
 $('demoBtn').onclick = () => {
   demo = true; token = 'demo';
   $('token').value = ''; $('token').disabled = true; $('connectBtn').disabled = true;
@@ -383,6 +398,8 @@ $('connectBtn').onclick = async (e) => {
     $('connBadge').className = 'badge b-green'; $('connBadge').textContent = 'Connected';
     $('connMsg').innerHTML = '<span class="ok">Connected to the <b>' + html(body.team) + '</b> workspace as bot "' + html(body.user) + '".</span>';
     team.forEach((p) => { p.slackId = null; p.status = ''; });
+    saveToken($('remember').checked ? value : '');
+    refreshForget();
   } catch (err) {
     token = '';
     $('connBadge').className = 'badge b-red'; $('connBadge').textContent = 'Failed';
