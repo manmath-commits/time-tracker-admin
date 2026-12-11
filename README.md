@@ -51,3 +51,9 @@ These checks run in the browser only. The server must enforce them again.
 
 ## Filters
 Members (Project Manager, HR and Admin), Projects, Tasks, Method (tracker or manual), Status and date range, depending on the page. Your role decides whose records are visible; filters only narrow them.
+
+## Nudge test bench (TE Process)
+`public/nudge-test.html` is a standalone test page for TE Process's Nudge feature (Slack DM reminders
+about open work). It is not part of this admin panel. Once published it is at `<pages-url>/nudge-test.html`.
+Click **Use Demo Slack** to try it with no Slack connection; the messages appear in an on-page inbox.
+Never commit a Slack token.

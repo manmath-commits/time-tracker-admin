@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nudge Test Bench - TE Process</title>
+<style>
+  :root {
+    --bg: #f4f6fb; --card: #fff; --text: #111827; --muted: #64708a; --border: #e3e7ef;
+    --primary: #2d5bff; --primary-soft: #eef2ff; --red: #b3261e; --red-soft: #fdecea;
+    --green: #1e7e46; --green-soft: #e7f6ed; --amber: #7a5600; --amber-soft: #fdf3d8;
+    --shadow: 0 1px 2px rgba(16,24,40,.04), 0 4px 16px -4px rgba(16,24,40,.06);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { font-size: 24px; letter-spacing: -.02em; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); padding: 20px 22px; margin-bottom: 18px; }
+  .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 14px; display: flex; gap: 10px; align-items: center; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  input, textarea, select { font: inherit; color: inherit; background: #fff; border: 1px solid #dde2ec; border-radius: 10px; padding: 8px 12px; outline: none; transition: border-color .15s, box-shadow .15s; }
+  input:focus, textarea:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(45,91,255,.15); }
+  textarea { width: 100%; resize: vertical; }
+  button { font: inherit; font-weight: 600; cursor: pointer; border-radius: 10px; padding: 8px 14px; border: 1px solid var(--border); background: #fff; color: var(--text); display: inline-flex; gap: 6px; align-items: center; transition: all .15s; }
+  button:hover { border-color: rgba(45,91,255,.35); background: #f8f9fe; }
+  button:active { transform: scale(.98); }
+  button.primary { background: var(--primary); border-color: var(--primary); color: #fff; box-shadow: 0 2px 6px rgba(45,91,255,.25); }
+  button.primary:hover { background: #2450ea; }
+  button.xs { padding: 3px 9px; font-size: 12px; border-radius: 8px; }
+  button:disabled { opacity: .55; pointer-events: none; }
+  .badge { display: inline-block; border-radius: 999px; padding: 2px 9px; font-size: 12px; font-weight: 600; }
+  .b-green { background: var(--green-soft); color: var(--green); } .b-red { background: var(--red-soft); color: var(--red); }
+  .b-amber { background: var(--amber-soft); color: var(--amber); } .b-grey { background: #eef1f5; color: var(--muted); }
+  .b-blue { background: var(--primary-soft); color: var(--primary); }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); background: #f0f3f9; padding: 9px 12px; }
+  td { padding: 11px 12px; border-top: 1px solid #edf0f6; vertical-align: middle; }
+  tr:hover td { background: rgba(45,91,255,.03); }
+  .small { font-size: 12px; color: var(--muted); }
+  .err { color: var(--red); } .ok { color: var(--green); }
+  .spin { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: s .7s linear infinite; }
+  @keyframes s { to { transform: rotate(360deg); } }
+  .person-head { display: flex; align-items: center; gap: 10px; margin: 18px 0 8px; }
+  .avatar { width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), #6366f1); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 12px; }
+  .nudge-cell { text-align: right; white-space: nowrap; }
+  .last { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .last.fail { color: var(--red); }
+  /* dialog */
+  .overlay { position: fixed; inset: 0; background: rgba(15,17,21,.45); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 50; }
+  .overlay.open { display: flex; animation: fade .15s ease-out; }
+  @keyframes fade { from { opacity: 0; } }
+  .dialog { background: #fff; border-radius: 18px; width: 100%; max-width: 540px; padding: 22px; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+  .dialog h3 { margin: 0 0 4px; font-size: 18px; }
+  .dialog label { font-weight: 600; font-size: 13px; display: block; margin: 14px 0 6px; }
+  .radio { display: flex; gap: 8px; align-items: center; margin: 6px 0; font-weight: 400 !important; }
+  .preview { border: 1px solid var(--border); background: #f8f9fc; border-radius: 12px; padding: 12px 14px; white-space: pre-wrap; word-break: break-word; line-height: 1.6; }
+  .preview blockquote { margin: 0; border-left: 4px solid #c9cfdb; padding-left: 8px; color: var(--muted); }
+  .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+  .toast { position: fixed; right: 20px; bottom: 20px; max-width: 380px; padding: 12px 16px; border-radius: 12px; color: #fff; box-shadow: 0 10px 30px rgba(0,0,0,.2); display: none; z-index: 60; }
+  .toast.show { display: block; animation: fade .2s; }
+  .log td { font-size: 13px; }
+  code { background: #eef1f5; padding: 1px 6px; border-radius: 6px; font-size: 12px; }
+  .dm { display: flex; gap: 12px; padding: 14px 0; border-top: 1px solid #edf0f6; }
+  .dm:first-child { border-top: 0; }
+  .bot { width: 36px; height: 36px; border-radius: 8px; background: #4a154b; color: #fff; display: grid; place-items: center; font-weight: 800; flex-shrink: 0; }
+  .dm-head { font-size: 13px; margin-bottom: 4px; } .dm-head b { margin-right: 6px; }
+  .dm-body { white-space: pre-wrap; word-break: break-word; line-height: 1.55; }
+  .dm-body blockquote { margin: 0; border-left: 4px solid #c9cfdb; padding-left: 8px; color: var(--muted); }
+  .warn { background: var(--amber-soft); color: var(--amber); border-radius: 10px; padding: 10px 12px; font-size: 13px; margin-bottom: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Nudge Test Bench</h1>
+  <p class="sub">A standalone copy of TE Process's Nudge feature, with sample tasks. Connect a real Slack bot to send <b>real DMs</b>, or use <b>Demo Slack</b> to try everything with no connection.</p>
+
+  <!-- 1. Connection -->
+  <div class="card">
+    <h2>1 · Connect Slack <span id="connBadge" class="badge b-grey">Not connected</span></h2>
+    <div class="warn">The token stays only in this open page (memory). It is not saved anywhere. Use this file on your own computer only and never upload it with a token typed in.</div>
+    <div class="row">
+      <input id="token" type="password" placeholder="xoxb-... (Bot User OAuth Token)" style="flex:1;min-width:280px" autocomplete="off">
+      <button class="primary" id="connectBtn">Connect</button>
+      <button id="demoBtn">▶ Use Demo Slack (no connection)</button>
+    </div>
+    <p class="small" style="margin:10px 0 0">Bot scopes needed: <code>chat:write</code> <code>users:read</code> <code>users:read.email</code>. Create the app at api.slack.com/apps, install it, copy the token.</p>
+    <p id="connMsg" class="small" style="margin:6px 0 0"></p>
+  </div>
+
+  <!-- 2. Team -->
+  <div class="card">
+    <h2>2 · Sample team</h2>
+    <p class="small" style="margin:0 0 12px">Put real Slack emails here (start with your own). Each person is looked up in Slack by email, like the app does.</p>
+    <table>
+      <thead><tr><th>Name</th><th>Work email (as in Slack)</th><th>Slack</th><th></th></tr></thead>
+      <tbody id="teamBody"></tbody>
+    </table>
+    <div class="row" style="margin-top:12px">
+      <input id="newName" placeholder="Name"> <input id="newEmail" placeholder="email@company.com" style="min-width:240px">
+      <button id="addPerson">Add person</button>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <label class="small" for="actorName">Nudges are sent as:</label>
+      <input id="actorName" value="Process Coordinator">
+    </div>
+  </div>
+
+  <!-- 3. Open work -->
+  <div class="card">
+    <h2>3 · Open work (sample Team Task / Team Status / Story Follow-up / PMS sections)</h2>
+    <div id="work"></div>
+  </div>
+
+  <!-- 4. Log -->
+  <div class="card log">
+    <h2>4 · Nudge log</h2>
+    <table>
+      <thead><tr><th>When</th><th>To</th><th>About</th><th>Status</th></tr></thead>
+      <tbody id="logBody"><tr><td colspan="4" class="small" style="text-align:center;padding:20px">No nudges yet.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Demo inbox -->
+<div class="wrap" id="inboxWrap" style="display:none;padding-top:0;margin-top:-46px">
+  <div class="card">
+    <h2>5 · Demo Slack inbox <span class="badge b-blue">What each person would see in Slack</span></h2>
+    <div id="inbox"></div>
+  </div>
+</div>
+
+<!-- Nudge dialog -->
+<div class="overlay" id="overlay">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+    <h3 id="dlgTitle">Nudge on Slack</h3>
+    <div class="small" id="dlgTo"></div>
+    <div id="scopeBox">
+      <label>What about?</label>
+      <label class="radio"><input type="radio" name="scope" value="item" checked> Only this task</label>
+      <label class="radio"><input type="radio" name="scope" value="person"> <span id="scopePersonLabel">Everything open for them</span></label>
+    </div>
+    <label for="note">Note (optional)</label>
+    <textarea id="note" rows="2" maxlength="500" placeholder="e.g. Client call at 5, please close this today"></textarea>
+    <label>Preview</label>
+    <div class="preview" id="preview"></div>
+    <div class="actions">
+      <button id="cancelBtn">Cancel</button>
+      <button class="primary" id="sendBtn">🔔 Send nudge</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ------------------------------------------------------------------ state
+const APP_URL = 'https://your-te-process-app.example'; // links in the message
+let token = '';
+let demo = false;          // Demo Slack: nothing leaves the page
+const inbox = [];          // DMs the demo Slack 'delivered'
+const team = [
+  { id: 1, name: 'You', email: '', slackId: null, status: '' },
+  { id: 2, name: 'Ravi', email: '', slackId: null, status: '' },
+];
+const now = Date.now(), H = 3600e3;
+const work = [
+  { id: 101, kind: 'fms_step', person: 1, title: 'Step 4 “Review design”', context: 'Issue Request FMS (IRF-0012) · Life\'s Pilot', due: now - 3*H },
+  { id: 102, kind: 'fms_step', person: 1, title: 'Step 2 “Estimate effort”', context: 'Change Request FMS (CRF-0031) · Motorace', due: now + 20*H },
+  { id: 201, kind: 'checklist', person: 1, title: '“Daily build tag”', context: 'Checklist task #14 · Motorace', due: now - 26*H, dateOnly: true },
+  { id: 301, kind: 'story_step', person: 2, title: 'Development · MR-221 Login with OTP', context: 'Stories · Part 1 · Sprint 3 · Motorace', due: now + 5*H },
+  { id: 401, kind: 'section', person: 2, title: 'Fill in “Design Notes”', context: 'PMS section · Life\'s Pilot', due: null },
+];
+const GROUP = { fms_step: 'FMS steps', checklist: 'Checklist tasks', story_step: 'Story steps', section: 'PMS sections' };
+const LINK = { fms_step: '/company/my-tasks', checklist: '/company/my-checklist', story_step: '/company/projects/1?tab=stories', section: '/company/my-tasks/sections' };
+const lastNudge = {}; // item id -> {at, ok}
+const log = [];
+
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');   // Slack escaping
+const html = (t) => String(t ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); // page escaping
+
+// ------------------------------------------------------------------ Slack (form POST: no preflight, token in body)
+async function slack(method, params) {
+  if (demo) return demoSlack(method, params);
+  let res;
+  try {
+    // Opened through nudge-server.js (http://localhost): go through it, so the browser never has
+    // to talk to Slack directly. Opened as a plain file: try Slack directly.
+    const viaServer = location.protocol.startsWith('http') && location.hostname === 'localhost';
+    res = await fetch((viaServer ? '/slack/' : 'https://slack.com/api/') + method, { method: 'POST', body: new URLSearchParams({ token, ...params }) });
+  } catch (e) {
+    throw new Error('Could not reach Slack. Run nudge-server.js and open http://localhost:5050 (see README), or use Demo Slack.');
+  }
+  const body = await res.json();
+  if (!body.ok) throw new Error(describe(body.error, body.needed));
+  return body;
+}
+// A pretend Slack workspace. Anyone with an email containing "@" is a member, except emails
+// starting with "ghost" (to try the "not in Slack" error). Short delays show the loaders.
+async function demoSlack(method, params) {
+  await new Promise((r) => setTimeout(r, 450 + Math.random() * 400));
+  if (method === 'auth.test') return { ok: true, team: 'Demo Workspace', user: 'te-process-nudge' };
+  if (method === 'users.lookupByEmail') {
+    const email = String(params.email || '');
+    if (!email.includes('@') || email.startsWith('ghost')) throw new Error(describe('users_not_found'));
+    const name = email.split('@')[0];
+    return { ok: true, user: { id: 'U-' + name.toUpperCase(), real_name: name.charAt(0).toUpperCase() + name.slice(1) } };
+  }
+  if (method === 'chat.postMessage') {
+    const person = team.find((p) => p.slackId === params.channel);
+    inbox.unshift({ at: Date.now(), to: person ? person.name : params.channel, text: params.text });
+    renderInbox();
+    return { ok: true, ts: String(Date.now() / 1000) };
+  }
+  throw new Error('Demo Slack does not know ' + method);
+}
+function renderInbox() {
+  $('inboxWrap').style.display = demo ? '' : 'none';
+  $('inbox').innerHTML = inbox.length ? inbox.map((m) => `<div class="dm"><div class="bot">TE</div><div>
+    <div class="dm-head"><b>TE Process Nudge</b><span class="badge b-grey">APP</span> <span class="small">to ${html(m.to)} · ${new Date(m.at).toLocaleTimeString()}</span></div>
+    <div class="dm-body">${render(m.text)}</div></div></div>`).join('') : '<p class="small">No messages yet. Press a Nudge button above.</p>';
+}
+function describe(code, needed) {
+  return ({
+    invalid_auth: 'The bot token is not valid.', not_authed: 'No token given.', token_revoked: 'The token was revoked.',
+    missing_scope: 'The Slack app is missing a permission' + (needed ? ' (' + needed + ')' : '') + '. Add it, reinstall, try again.',
+    users_not_found: 'Nobody in the Slack workspace has this email.', channel_not_found: 'Slack could not find this person.',
+    not_allowed_token_type: 'Use the Bot User OAuth Token (xoxb-...).', ratelimited: 'Slack is rate limiting. Try again in a minute.',
+  })[code] || 'Slack refused the request (' + code + ').';
+}
+async function slackIdFor(p) {
+  if (p.slackId) return p.slackId;
+  if (!p.email) throw new Error(p.name + ' has no email set.');
+  const body = await slack('users.lookupByEmail', { email: p.email });
+  p.slackId = body.user.id; p.status = 'Found as ' + (body.user.real_name || body.user.name);
+  renderTeam();
+  return p.slackId;
+}
+
+// ------------------------------------------------------------------ the message (same format as NudgeService)
+function fmtDue(item) {
+  if (!item.due) return null;
+  const d = new Date(item.due);
+  const when = item.dateOnly ? d.toLocaleDateString('en-GB') : d.toLocaleDateString('en-GB') + ', ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  return { when, overdue: item.due < Date.now() };
+}
+function itemMessage(actor, item, note) {
+  const lines = [':bell: *' + esc(actor) + '* nudged you about this task:', '', '*' + esc(item.title) + '*', esc(item.context)];
+  const d = fmtDue(item);
+  if (d) lines.push(d.overdue ? ':red_circle: *Overdue* (was due ' + d.when + ')' : 'Due ' + d.when);
+  if (note.trim()) lines.push('', '> ' + esc(note.trim()).replace(/\n/g, '\n> '));
+  lines.push('', '<' + APP_URL + LINK[item.kind] + '|Open in TE Process>');
+  return lines.join('\n');
+}
+function openFor(personId) {
+  return work.filter((w) => w.person === personId)
+    .sort((a, b) => ((b.due && b.due < now) - (a.due && a.due < now)) || ((a.due ?? Infinity) - (b.due ?? Infinity)));
+}
+function summaryMessage(actor, personId, note) {
+  const items = openFor(personId);
+  const overdue = items.filter((i) => i.due && i.due < Date.now()).length;
+  const lines = [':bell: *' + esc(actor) + '* nudged you about your open work: *' + items.length + '* ' + (items.length === 1 ? 'item' : 'items') + (overdue ? ', *' + overdue + ' overdue*' : '') + '.'];
+  if (note.trim()) lines.push('> ' + esc(note.trim()).replace(/\n/g, '\n> '));
+  for (const kind of Object.keys(GROUP)) {
+    const group = items.filter((i) => i.kind === kind);
+    if (!group.length) continue;
+    lines.push('', '*' + GROUP[kind] + '*');
+    for (const i of group) {
+      const d = fmtDue(i);
+      lines.push((d && d.overdue ? ':red_circle: ' : ':large_yellow_circle: ') + '<' + APP_URL + LINK[i.kind] + '|' + esc(i.title) + '> · ' + esc(i.context) + (d ? ' · ' + (d.overdue ? '*overdue* (was due ' + d.when + ')' : 'due ' + d.when) : ''));
+    }
+  }
+  lines.push('', '<' + APP_URL + '/company/my-tasks|Open My Tasks in TE Process>');
+  return lines.join('\n');
+}
+// Slack mrkdwn -> HTML, for the preview
+function render(msg) {
+  const emoji = { ':bell:': '🔔', ':wave:': '👋', ':red_circle:': '🔴', ':large_yellow_circle:': '🟡' };
+  return msg.split('\n').map((line) => {
+    for (const [k, v] of Object.entries(emoji)) line = line.split(k).join(v);
+    const quote = line.startsWith('> ');
+    if (quote) line = line.slice(2);
+    line = line.replace(/<([^|>]+)\|([^>]+)>/g, '<a href="$1" target="_blank">$2</a>').replace(/\*([^*]+)\*/g, '<b>$1</b>');
+    return quote ? '<blockquote>' + line + '</blockquote>' : (line || '&nbsp;');
+  }).join('\n');
+}
+
+// ------------------------------------------------------------------ rendering
+function ago(t) { const s = (Date.now() - t) / 1000; return s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + ' min ago' : Math.floor(s / 3600) + 'h ago'; }
+function renderTeam() {
+  $('teamBody').innerHTML = team.map((p) => `
+    <tr><td><b>${html(p.name)}</b></td>
+    <td><input data-email="${p.id}" value="${html(p.email)}" placeholder="name@company.com" style="width:100%"></td>
+    <td class="small ${p.status.startsWith('Found') ? 'ok' : p.status ? 'err' : ''}">${html(p.status || (token ? 'Not checked' : '—'))}</td>
+    <td style="text-align:right"><button class="xs" data-check="${p.id}" ${token ? '' : 'disabled'}>Check in Slack</button>
+    <button class="xs" data-test="${p.id}" ${token ? '' : 'disabled'}>Send test DM</button></td></tr>`).join('');
+}
+function renderWork() {
+  $('work').innerHTML = team.map((p) => {
+    const items = openFor(p.id);
+    if (!items.length) return '';
+    return `<div class="person-head"><span class="avatar">${html(p.name[0])}</span><b>${html(p.name)}</b>
+      <span class="badge b-amber">${items.length} open</span>
+      <span style="flex:1"></span><button class="xs" data-person="${p.id}" ${token ? '' : 'disabled'}>🔔 Nudge about everything</button></div>
+      <table><thead><tr><th>Type</th><th>Task</th><th>Due</th><th></th></tr></thead><tbody>
+      ${items.map((i) => {
+        const d = fmtDue(i), l = lastNudge[i.id];
+        return `<tr><td><span class="badge b-blue">${GROUP[i.kind].replace(/s$/, '')}</span></td>
+          <td><b>${html(i.title)}</b><div class="small">${html(i.context)}</div></td>
+          <td>${d ? (d.overdue ? `<span class="badge b-red">Overdue</span> <span class="small">${d.when}</span>` : `<span class="small">${d.when}</span>`) : '<span class="small">—</span>'}</td>
+          <td class="nudge-cell"><button class="xs" data-item="${i.id}" ${token ? '' : 'disabled'}>🔔 Nudge</button>
+          ${l ? `<span class="last ${l.ok ? '' : 'fail'}">${l.ok ? 'Nudged' : 'Nudge failed'} ${ago(l.at)}</span>` : ''}</td></tr>`;
+      }).join('')}</tbody></table>`;
+  }).join('') || '<p class="small">No open work.</p>';
+}
+function renderLog() {
+  if (!log.length) return;
+  $('logBody').innerHTML = log.map((e) => `<tr><td class="small">${new Date(e.at).toLocaleTimeString()}</td><td>${html(e.to)}</td><td>${html(e.about)}</td>
+    <td>${e.ok ? '<span class="badge b-green">sent</span>' : `<span class="badge b-red">failed</span><div class="small err">${html(e.error)}</div>`}</td></tr>`).join('');
+}
+function toast(msg, ok) { const t = $('toast'); t.textContent = msg; t.style.background = ok ? '#1e7e46' : '#b3261e'; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 4500); }
+function busy(btn, on, label) { if (on) { btn._label = btn.innerHTML; btn.innerHTML = '<span class="spin"></span>' + label; btn.disabled = true; } else { btn.innerHTML = btn._label; btn.disabled = false; } }
+function renderAll() { renderTeam(); renderWork(); renderLog(); }
+
+// ------------------------------------------------------------------ sending
+async function send(person, text, about, itemId) {
+  const entry = { at: Date.now(), to: person.name, about };
+  try {
+    const id = await slackIdFor(person);
+    await slack('chat.postMessage', { channel: id, text, unfurl_links: 'false' });
+    entry.ok = true;
+    toast('Nudge sent to ' + person.name + ' on Slack.', true);
+  } catch (e) {
+    entry.ok = false; entry.error = e.message;
+    if (!person.slackId) person.status = e.message;
+    toast('Could not nudge ' + person.name + ': ' + e.message, false);
+  }
+  if (itemId) lastNudge[itemId] = { at: entry.at, ok: entry.ok };
+  log.unshift(entry); renderAll();
+}
+
+// ------------------------------------------------------------------ dialog
+let dlg = null;
+function openDialog(itemId, personId) {
+  const item = work.find((w) => w.id === itemId);
+  const person = team.find((p) => p.id === (item ? item.person : personId));
+  dlg = { item, person };
+  $('scopeBox').style.display = item ? '' : 'none';
+  document.querySelector('input[name=scope][value=' + (item ? 'item' : 'person') + ']').checked = true;
+  $('scopePersonLabel').textContent = 'Everything open for ' + person.name;
+  $('dlgTo').textContent = 'Sends a Slack DM to ' + person.name + (person.email ? ' (' + person.email + ')' : ' (no email set yet)') + '.';
+  $('note').value = ''; updatePreview();
+  $('overlay').classList.add('open'); $('note').focus();
+}
+function dialogMessage() {
+  const scope = document.querySelector('input[name=scope]:checked').value;
+  const actor = $('actorName').value || 'Process Coordinator';
+  return scope === 'item' && dlg.item ? itemMessage(actor, dlg.item, $('note').value) : summaryMessage(actor, dlg.person.id, $('note').value);
+}
+function updatePreview() { $('preview').innerHTML = render(dialogMessage()); }
+function closeDialog() { $('overlay').classList.remove('open'); dlg = null; }
+
+// ------------------------------------------------------------------ events
+$('demoBtn').onclick = () => {
+  demo = true; token = 'demo';
+  $('token').value = ''; $('token').disabled = true; $('connectBtn').disabled = true;
+  $('connBadge').className = 'badge b-blue'; $('connBadge').textContent = 'Demo mode';
+  $('connMsg').innerHTML = 'Using a pretend Slack: nothing is sent anywhere. Messages appear in "5 · Demo Slack inbox" at the bottom. Any email works; one starting with <code>ghost</code> acts as "not in Slack".';
+  if (!team[0].email) team[0].email = 'you@company.com';
+  if (!team[1].email) team[1].email = 'ravi@company.com';
+  team.forEach((p) => { p.slackId = null; p.status = ''; });
+  renderAll(); renderInbox();
+};
+$('connectBtn').onclick = async (e) => {
+  const btn = e.currentTarget;
+  const value = $('token').value.trim();
+  if (!value.startsWith('xoxb-')) { $('connMsg').innerHTML = '<span class="err">Use the Bot User OAuth Token. It starts with xoxb-.</span>'; return; }
+  busy(btn, true, 'Checking…');
+  token = value;
+  try {
+    const body = await slack('auth.test', {});
+    $('connBadge').className = 'badge b-green'; $('connBadge').textContent = 'Connected';
+    $('connMsg').innerHTML = '<span class="ok">Connected to the <b>' + html(body.team) + '</b> workspace as bot "' + html(body.user) + '".</span>';
+    team.forEach((p) => { p.slackId = null; p.status = ''; });
+  } catch (err) {
+    token = '';
+    $('connBadge').className = 'badge b-red'; $('connBadge').textContent = 'Failed';
+    $('connMsg').innerHTML = '<span class="err">' + html(err.message) + '</span>';
+  }
+  busy(btn, false); renderAll();
+};
+$('addPerson').onclick = () => {
+  const name = $('newName').value.trim(); if (!name) return;
+  const id = Math.max(...team.map((p) => p.id)) + 1;
+  team.push({ id, name, email: $('newEmail').value.trim(), slackId: null, status: '' });
+  work.push({ id: 900 + id, kind: 'fms_step', person: id, title: 'Step 1 “Sample task for ' + name + '”', context: 'Sample FMS (SMP-000' + id + ')', due: Date.now() + 8 * H });
+  $('newName').value = $('newEmail').value = ''; renderAll();
+};
+document.addEventListener('input', (e) => {
+  const id = e.target.dataset && e.target.dataset.email;
+  if (id) { const p = team.find((x) => x.id == id); p.email = e.target.value.trim(); p.slackId = null; p.status = ''; }
+  if (e.target.id === 'note' && dlg) updatePreview();
+});
+document.addEventListener('change', (e) => { if (e.target.name === 'scope' && dlg) updatePreview(); if (e.target.dataset && e.target.dataset.email) renderTeam(); });
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.item) openDialog(Number(b.dataset.item));
+  if (b.dataset.person) openDialog(null, Number(b.dataset.person));
+  if (b.dataset.check) {
+    const p = team.find((x) => x.id == b.dataset.check); busy(b, true, 'Checking…');
+    p.slackId = null;
+    try { await slackIdFor(p); toast(p.name + ': ' + p.status, true); } catch (err) { p.status = err.message; toast(err.message, false); }
+    renderTeam();
+  }
+  if (b.dataset.test) {
+    const p = team.find((x) => x.id == b.dataset.test); busy(b, true, 'Sending…');
+    await send(p, ':wave: This is a test message from *TE Process*, sent by ' + esc($('actorName').value) + ' from the Nudge Test Bench. If you can read this, nudges will reach you here.', 'Test message');
+  }
+});
+$('cancelBtn').onclick = closeDialog;
+$('overlay').onclick = (e) => { if (e.target.id === 'overlay') closeDialog(); };
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && dlg) closeDialog(); });
+$('sendBtn').onclick = async (e) => {
+  const scope = document.querySelector('input[name=scope]:checked').value;
+  const { item, person } = dlg;
+  const text = dialogMessage();
+  const btn = e.currentTarget;
+  busy(btn, true, 'Sending…');
+  await send(person, text, scope === 'item' && item ? item.title : 'Everything open (' + openFor(person.id).length + ' items)', scope === 'item' && item ? item.id : null);
+  busy(btn, false); closeDialog();
+};
+setInterval(renderWork, 60e3); // keep "Nudged X ago" fresh
+renderAll();
+</script>
+</body>
+</html>
